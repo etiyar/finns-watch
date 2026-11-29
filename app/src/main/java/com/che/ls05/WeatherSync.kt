@@ -44,6 +44,15 @@ object WeatherSync {
         }
     }
 
+    /** Kullanıcıya gösterilecek kısa hata nedeni. */
+    private fun reason(e: Exception): String = when (e) {
+        is java.net.UnknownHostException -> "internet yok ya da sunucu bulunamadı."
+        is java.net.SocketTimeoutException -> "sunucu yanıt vermedi. Biraz sonra tekrar dene."
+        is IllegalStateException -> "sunucu hatası (${e.message})."
+        is org.json.JSONException -> "yanıt okunamadı."
+        else -> "bağlantı hatası (${e.javaClass.simpleName})."
+    }
+
     /** Şehir arama (arka planda). */
     fun search(query: String, done: (List<City>?, String?) -> Unit) {
         Thread({
@@ -60,7 +69,8 @@ object WeatherSync {
                 }
                 list to null
             } catch (e: Exception) {
-                null to "Arama yapılamadı. İnternet bağlantısını kontrol et."
+                WatchHub.log("Hava şehir araması başarısız: ${e.javaClass.simpleName}")
+                null to "Arama yapılamadı: ${reason(e)}"
             }
             main.post { done(result.first, result.second) }
         }, "weather-search").start()
@@ -118,7 +128,7 @@ object WeatherSync {
                 Prefs.setWeatherCache(app, text, now)
                 null
             } catch (e: Exception) {
-                "Hava durumu alınamadı. İnternet bağlantısını kontrol et."
+                "Hava durumu alınamadı: ${reason(e)}"
             }
             main.post {
                 fetching = false

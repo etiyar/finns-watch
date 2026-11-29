@@ -197,6 +197,7 @@ class SettingsPage(act: MainActivity) : Page(act, "Ayarlar") {
         watches.refresh()
         saaCard.refresh()
         saaRow.value.text = if (Prefs.saaEnabled(act)) "Açık" else "Kapalı"
+        saaRow.subtitle.text = if (WatchRegistry.active(act)?.type == WatchType.LS05) "Yalnızca Band 8 ile çalışır" else "Uyku takibi bağlantısı"
         saaRow.value.visibility = View.VISIBLE
         val band = WatchRegistry.active(act)?.type == WatchType.BAND8
         idRow.view.visibility = if (band) View.GONE else View.VISIBLE

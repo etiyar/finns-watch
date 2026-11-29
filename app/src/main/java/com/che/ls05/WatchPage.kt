@@ -413,7 +413,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         findTitle.text = if (band) "Bandı bul" else "Saati bul"
         val finding = WatchHub.ready && WatchHub.service?.finding == true
         findButton.text = if (finding) "Durdur" else "Titret"
-        findSub.text = if (finding) "Titriyor. En çok 30 sn sürer." else "30 sn boyunca titrer."
+        findSub.text = if (finding) "Titriyor. Durdur'a bas; 30 sn sonra kendiliğinden durdurulur." else "30 sn boyunca titrer. Durdur ile hemen susar."
         show(band8Idle.view, band)
         if (band) band8Idle.refresh()
         show(profileBox.view, caps.profile && active != null)
@@ -836,13 +836,14 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         val field = ui.field("Şehir adı, ör. İstanbul")
         field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         ui.add(box, field)
+        field.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
         val list = ui.vertical()
         val status = ui.caption("")
         ui.add(box, status, topDp = 8)
         ui.add(box, list, topDp = 4)
         val dialog = AlertDialog.Builder(act)
             .setTitle("Şehir seç")
-            .setView(box)
+            .setView(ui.scroll(box))
             .setPositiveButton("Ara", null)
             .setNegativeButton("Vazgeç", null)
             .create()
@@ -875,7 +876,14 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                     }
                 }
             }
+            // Klavyedeki ara tuşu da arar.
+            field.setOnEditorActionListener { _, _, _ ->
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+                true
+            }
         }
+        act.track(dialog)
+        dialog.show()
     }
 
     // ---------- Son görülen yer ----------

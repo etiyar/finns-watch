@@ -4,6 +4,14 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha4 | Geliştirme (cihazda doğrulanmadı)
+
+- Saat > Kadranlar: 3'ten fazla kadran varsa ikinci satır görünmüyordu. Izgara düzeltildi; ilk 6 kadran görünür, fazlası "Tümünü göster" ile açılır.
+- Hava durumu: şehir seçme penceresi hiç açılmıyordu (yeni tasarımda eksik kalmıştı). Pencere açılır, klavyedeki ara tuşu da arar, arama ya da indirme hatasının nedeni ekranda yazar.
+- Saati bul (LS05): Durdur'da artık aramadaki bitiş sırası gider (arama bitti, sonra titreşimi durdur). Cihazda denenmeli.
+- Saat sekmesindeki bölüm kapsüllerinde yazı kenara yapışmıyor.
+- Ayarlar > Sleep as Android: LS05 etkinken "Yalnızca Band 8 ile çalışır" yazar.
+
 ## v0.17.0-alpha3 | Geliştirme (cihazda doğrulanmadı)
 
 ### Navigasyon kadranı: acil düzeltme (build 238)

@@ -367,8 +367,8 @@ class Ui(val c: Context) {
         val t = text(label, 13f, R.color.text2, bold = true)
         t.setGravity(Gravity.CENTER)
         t.maxLines = 1
-        t.setPadding(dp(14), 0, dp(14), 0)
         t.minHeight = dp(44)
+        t.minWidth = dp(72)
         t.isClickable = true
         t.isFocusable = true
         t.setOnClickListener { onClick() }
@@ -383,6 +383,8 @@ class Ui(val c: Context) {
         val shape = if (selected) round(color(R.color.accent_bg), 18) else round(android.graphics.Color.TRANSPARENT, 18, color(R.color.border))
         val inset = android.graphics.drawable.InsetDrawable(shape, 0, dp(4), 0, dp(4))
         t.background = ripple(inset, null)
+        // Zemin atanınca iç boşluk zeminin boşluğuyla değişir; yazı kenara yapışmasın diye sonra verilir.
+        t.setPadding(dp(16), dp(4), dp(16), dp(4))
     }
 
     /** İnce ilerleme çubuğu (pil): yol ve dolgu, 6 dp. */
