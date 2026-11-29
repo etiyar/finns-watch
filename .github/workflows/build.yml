@@ -60,10 +60,16 @@ jobs:
           path: .signing/ls05-debug.keystore
           key: ls05-signing-keystore-v1
 
+      # Kalıcı imza: LS05_KEYSTORE_B64 gizli değeri varsa önbellek yerine o kullanılır (önbellek 7 gün erişimsiz kalınca silinir).
       - name: İmza anahtarı yoksa üret
+        env:
+          KS_B64: ${{ secrets.LS05_KEYSTORE_B64 }}
         run: |
           mkdir -p .signing
-          if [ ! -f .signing/ls05-debug.keystore ]; then
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > .signing/ls05-debug.keystore
+            echo "Anahtar gizli değerden yazıldı."
+          elif [ ! -f .signing/ls05-debug.keystore ]; then
             echo "Önbellekte anahtar yok, yeni üretiliyor (yalnızca ilk sefer)."
             keytool -genkeypair -keystore .signing/ls05-debug.keystore -storepass android -keypass android \
               -alias androiddebugkey -dname "CN=LS05 Controller,C=TR" -keyalg RSA -keysize 2048 -validity 10000
