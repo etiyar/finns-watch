@@ -4,6 +4,11 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha5 | Geliştirme (cihazda doğrulanmadı)
+
+- Yedekleme: "Yedek yazılamadı (SecurityException)" hatası giderildi. Dosya seçme ekranı kapanınca geçici yazma izni düşüyordu; artık kalıcı izin alınıyor.
+- İmza: derleme anahtarı artık GitHub gizli değerinde (LS05_KEYSTORE_B64) tutuluyor. Önceki anahtar 7 gün erişilmeyen önbellekle silindiği için alpha4 üstüne kurulamadı. Bu sürüme geçişte bir kez kaldırıp kurmak gerekir; sonrakiler üstüne kurulur.
+
 ## v0.17.0-alpha4 | Geliştirme (cihazda doğrulanmadı)
 
 - Saat > Kadranlar: 3'ten fazla kadran varsa ikinci satır görünmüyordu. Izgara düzeltildi; ilk 6 kadran görünür, fazlası "Tümünü göster" ile açılır.

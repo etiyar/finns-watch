@@ -26,6 +26,8 @@ class BackupFileActivity : Activity() {
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("application/octet-stream")
                 .putExtra(Intent.EXTRA_TITLE, fileName)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             launch(c, i, done)
         }
 
@@ -34,6 +36,7 @@ class BackupFileActivity : Activity() {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
                 .setType("*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
             launch(c, i, done)
         }
 
@@ -72,6 +75,17 @@ class BackupFileActivity : Activity() {
     private fun deliver(uri: Uri?) {
         val cb = pending
         pending = null
+        // Geçici izin bu ekranla birlikte biter; yazma/okuma arka planda sürdüğü için kalıcı izin alınır.
+        // Yoksa SecurityException ile "Yedek alınamadı" olur.
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                catch (_: Exception) { }
+            } catch (_: Exception) { }
+        }
         finish()
         overridePendingTransitionCompat()
         cb?.invoke(uri)
