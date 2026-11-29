@@ -186,3 +186,9 @@ v0.17.0-alpha2'de uygulandı: her satırın sonundaki "yapıldı" notu ne olduğ
 | "Band 8 kadran ... alanlar=" (etkin yap, sil, kurulum, olay) | Band8Faces.kt | Etkin yap ve sil kaydedilmedi | (c). yapıldı: kaldı |
 | "Band 8 başka istemci izi", "beklenmeyen kontrol çerçevesi" | Band8Ble.kt | #16 koruması | (c). yapıldı: kaldı |
 | "BLE yanıtsız yazım callback'i gelmedi" | Band8Ble.kt | Bağlantı hatası tanısı | (c). yapıldı: kaldı |
+
+## Sonraki sürüm notları (30 Kasım)
+
+- **Saati bul (LS05):** Saat en az 30 sn ya da durmadan çalıyor. "Durdur"a basınca hemen susmalı. Durdur komutunun gidip gitmediğine ve saatin onu kabul edip etmediğine bakılacak (kullanıcı bildirimi, build 240).
+- **Telefon sıfırlanınca kayıp:** LS05 kullanıcı kimliği ve derlenmiş LS05 kadranları telefondan silindi. Kimlik yedeğe ve Saatlerim'deki kimlik satırına girdi (v0.17); kadran kaynakları (.tbwf) da yedeğe alınmalı.
+- **Band 8:** Navigasyon kadranı döngüsünden sonra bant sıfırlandı; yeniden eşleştirme ve yeni anahtar gerekiyor.
