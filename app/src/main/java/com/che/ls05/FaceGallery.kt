@@ -25,13 +25,15 @@ object FaceGrid {
         var row: LinearLayout? = null
         tiles.forEachIndexed { i, t ->
             if (i % 3 == 0) {
-                row = LinearLayout(ui.c).apply { orientation = LinearLayout.HORIZONTAL }
+                // Taban çizgisi hizası kapalı; döşemeler kendi yüksekliğinde (satır yüksekliği içerikten).
+                row = LinearLayout(ui.c).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
                 ui.add(grid, row!!, topDp = if (i == 0) 0 else 12)
             }
-            ui.add(row!!, tile(ui, t), width = 0, height = Ui.MATCH, weight = 1f, leftDp = if (i % 3 == 0) 0 else 12)
+            ui.add(row!!, tile(ui, t), width = 0, height = Ui.WRAP, weight = 1f, leftDp = if (i % 3 == 0) 0 else 12)
         }
         val rest = tiles.size % 3
         if (rest != 0) repeat(3 - rest) { ui.add(row!!, ui.space(), width = 0, height = ui.dp(1), weight = 1f, leftDp = 12) }
+        grid.requestLayout()
     }
 
     private fun tile(ui: Ui, t: Tile): View {

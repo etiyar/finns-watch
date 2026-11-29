@@ -175,7 +175,10 @@ class Ls05Driver(
     }
 
     override fun findStop(reason: String) {
-        if (ble.isReady) ble.sendCommand(UteCommand.VIBRATE_STOP, "saati bul durdu (06 00): $reason")
+        // 06 00 tek başına sürekli titreşimi kesmedi (kullanıcı bildirimi, build 240). Aramadaki doğrulanmış
+        // bitiş sırası kullanılır: 0D 04 (arama bitti), ardından 06 00 (titreşimi durdur).
+        if (!ble.isReady) return
+        ble.sendCallStop()
     }
 
     override fun sendMusicState(playing: Boolean, volumePercent: Int) {
