@@ -71,4 +71,13 @@ class BinClassifyTest {
         val src = ls05()
         assertTrue(FaceFile.normalizeHeader(src, 0xF000) === src)
     }
+
+    @Test
+    fun faceHashIgnoresHeader() {
+        val src = ls05(hswt = true)
+        val fixed = FaceFile.normalizeHeader(src, 0xF001)
+        assertEquals(FaceFolder.faceHash(src), FaceFolder.faceHash(fixed))
+        val other = ls05(); other[other.size - 2] = (other[other.size - 2] + 1).toByte()
+        assertTrue(FaceFolder.faceHash(src) != FaceFolder.faceHash(other))
+    }
 }

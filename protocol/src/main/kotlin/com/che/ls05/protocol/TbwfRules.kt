@@ -181,6 +181,12 @@ object FaceFolder {
         }
     }
 
+    /**
+     * Ham LS05 kadranının içerik özeti: ilk 8 bayt (kimlik ve boy ya da "HSWT" imzası) hariç SHA-256.
+     * Aynı tasarım farklı başlıkla (ör. kimliği yenilenmiş HSWT dosyası) gelse de aynı özeti verir.
+     */
+    fun faceHash(bytes: ByteArray): String = sha256(bytes.copyOfRange(minOf(8, bytes.size), bytes.size))
+
     /** Bir dosyanın özeti galeride zaten varsa atlanır; yoksa eklenecek (ve özet bilinenlere katılır). */
     fun isNew(hash: String, known: MutableSet<String>): Boolean = known.add(hash)
 }
