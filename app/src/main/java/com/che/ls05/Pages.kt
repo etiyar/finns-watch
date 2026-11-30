@@ -37,6 +37,9 @@ abstract class Page(val act: MainActivity, val title: String) {
     }
 
     abstract fun refresh()
+
+    /** Sekme her açıldığında bir kez çağrılır ([refresh]'ten sonra). Arka plan izlemesi değildir. */
+    open fun onShown() {}
 }
 
 /** Sağlık verisi biçimleri ve "şimdi eşitle" (Ana ve Sağlık ortak). */

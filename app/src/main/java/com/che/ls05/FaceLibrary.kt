@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.Handler
 import com.che.ls05.protocol.FaceConfig
 import com.che.ls05.protocol.FaceFile
+import com.che.ls05.protocol.FaceFolder
 import java.io.File
 
 /**
@@ -56,6 +57,63 @@ object FaceLibrary {
     private fun cleanName(name: String): String =
         name.replace(Regex("\\s+"), " ").trim().take(MAX_NAME).ifEmpty { "Kadran" }
 
+    /** Derlenemeyen tasarım (klasör taramasından): özgün dosya durur, galeride "Derlenemedi" kartı çıkar. */
+    class Failed(val id: String, val name: String, val message: String)
+
+    fun failed(c: Context): List<Failed> =
+        dir(c).listFiles { f -> f.name.endsWith(".err") }.orEmpty().sortedBy { it.name }.map { f ->
+            val id = f.name.removeSuffix(".err")
+            Failed(id, File(dir(c), "$id.name").takeIf { it.exists() }?.readText()?.trim().orEmpty().ifEmpty { "Kadran" },
+                f.readText().take(300))
+        }
+
+    /** Özgün dosyayı ve hata notunu saklar (aynı içerik ikinci kez saklanmaz). */
+    fun storeFailed(c: Context, zip: ByteArray, name: String, message: String) {
+        var id = System.currentTimeMillis()
+        while (File(dir(c), "$id.face").exists() || File(dir(c), "$id.err").exists()) id++
+        File(dir(c), "$id.tbwf").writeBytes(zip)
+        File(dir(c), "$id.name").writeText(cleanName(name))
+        File(dir(c), "$id.err").writeText(message)
+    }
+
+    /** Derlenemeyen kaydı yeniden derler (arka planda çağrılmalı). Başarılıysa "Derlenemedi" kalkar. */
+    fun retryFailed(c: Context, id: String): Result<Added> {
+        val src = File(dir(c), "$id.tbwf")
+        if (!src.exists() || !File(dir(c), "$id.err").exists()) return Result.failure(Exception("Kayıt yok."))
+        val name = File(dir(c), "$id.name").takeIf { it.exists() }?.readText().orEmpty()
+        val out = try {
+            TbwfCompiler(c).compile(src.readBytes(), freeFaceId(c), name).getOrElse {
+                File(dir(c), "$id.err").writeText(it.message ?: "Derlenemedi.")
+                return Result.failure(it)
+            }
+        } catch (e: Throwable) {
+            return Result.failure(Exception("Kadran derlenemedi (${e.javaClass.simpleName})."))
+        }
+        File(dir(c), "$id.face").writeBytes(out.bytes)
+        File(dir(c), "$id.err").delete()
+        return Result.success(Added(Entry(id, cleanName(name), File(dir(c), "$id.face")), out.warnings, true))
+    }
+
+    private val hashCache = HashMap<String, Triple<Long, Long, String>>()
+
+    /** Galerideki (derlenmiş ve derlenemeyen) tasarım dosyalarının özetleri; klasör taramasında yinelemeyi önler. */
+    fun tbwfHashes(c: Context): MutableSet<String> {
+        val out = HashSet<String>()
+        for (f in dir(c).listFiles { x -> x.name.endsWith(".tbwf") }.orEmpty()) {
+            val cached = hashCache[f.name]
+            val h = if (cached != null && cached.first == f.length() && cached.second == f.lastModified()) cached.third
+            else FaceFolder.sha256(f.readBytes()).also { hashCache[f.name] = Triple(f.length(), f.lastModified(), it) }
+            out += h
+        }
+        return out
+    }
+
+    /** Kaynak klasörü için: derlenen kadranların özgün tasarım dosyaları (ad, içerik). */
+    fun tbwfSources(c: Context): List<Pair<String, ByteArray>> = list(c).mapNotNull { e ->
+        val t = File(dir(c), "${e.id}.tbwf")
+        if (t.exists()) e.name to t.readBytes() else null
+    }
+
     private fun addBin(c: Context, bytes: ByteArray, name: String): Result<Added> {
         FaceFile.parse(bytes).exceptionOrNull()?.let { return Result.failure(it) }
         list(c).firstOrNull { it.file.length() == bytes.size.toLong() && it.file.readBytes().contentEquals(bytes) }
@@ -63,7 +121,7 @@ object FaceLibrary {
         return Result.success(Added(store(c, bytes, null, cleanName(name)), emptyList(), false))
     }
 
-    private fun addTbwf(c: Context, zip: ByteArray, name: String): Result<Added> {
+    fun addTbwf(c: Context, zip: ByteArray, name: String): Result<Added> {
         list(c).firstOrNull { e ->
             val t = File(dir(c), "${e.id}.tbwf")
             t.exists() && t.length() == zip.size.toLong() && t.readBytes().contentEquals(zip)
@@ -109,6 +167,7 @@ object FaceLibrary {
         File(dir(c), "$id.face").delete()
         File(dir(c), "$id.name").delete()
         File(dir(c), "$id.tbwf").delete()
+        File(dir(c), "$id.err").delete()
         previews.remove(id)
         if (Prefs.currentFace(c) == id) Prefs.setCurrentFace(c, "")
     }

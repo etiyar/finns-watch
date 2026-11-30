@@ -1,5 +1,7 @@
 # Finn's Watch | Ajan çalışma düzeni
 
+**Önce [DURUM.md](DURUM.md) dosyasını oku** (güncel sürüm, dal, açık işler, kurallar).
+
 ## Tek kaynak ve güncel durum
 
 - Güncel geliştirme tabanı `dev/v0.13.1-band8-daily`; `main` kararlı sürüm içindir. İşe başlarken uzak dalın güncel commit'ini ve açık PR/issue listesini kontrol et. Eski yerel kopyaya güvenme.

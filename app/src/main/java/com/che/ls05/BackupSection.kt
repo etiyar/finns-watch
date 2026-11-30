@@ -30,7 +30,7 @@ object BackupSection {
     fun build(act: MainActivity, ui: Ui): View {
         val card = ui.card()
         ui.add(card, ui.cardTitle("Yedekle ve geri yükle"))
-        ui.add(card, ui.caption("Ayarlar, bildirim kuralları, hatırlatıcılar, alarm notları, Saatlerim ve kadranlar tek dosyaya yazılır. Sağlık verisi ve log girmez."), topDp = 6)
+        ui.add(card, ui.caption("Ayarlar, bildirim kuralları, hatırlatıcılar, alarm notları, Saatlerim ve kadranlar tek dosyaya yazılır. İstersen kadran kaynakları ayrı bir klasöre de yazılır. Sağlık verisi ve log girmez."), topDp = 6)
         val last = ui.caption("")
         ui.add(card, last, topDp = 8)
         val btns = ui.horizontal()
@@ -71,6 +71,12 @@ object BackupSection {
         val keys = ui.check("Kimlik anahtarlarını dahil et", false)
         ui.add(box, keys)
         ui.add(box, ui.caption("Açıksa Band 8 anahtarı ve LS05 kimliği de yazılır. O zaman yedek parolayla şifrelenir. Parolayı unutursan yedek açılamaz."), topDp = 2)
+        val faces = ui.check("Kadranları ayrı klasöre de yaz", Prefs.backupFacesSeparate(act))
+        ui.add(box, faces, topDp = 12)
+        val folderNow = FaceFolderStore.uri(act)?.takeIf { FaceFolderStore.hasAccess(act, it, write = true) }
+        ui.add(box, ui.caption(
+            "Tüm kadran kaynakları (.tbwf.zip ve Band 8 .bin) \"${com.che.ls05.protocol.FaceExport.FOLDER}\" alt klasörüne ayrı dosyalar olarak yazılır; var olanların üzerine yazılmaz. " +
+                if (folderNow != null) "Hedef: kadran klasörü (${FaceFolderStore.displayName(act, folderNow)})." else "Yedek dosyasından sonra bir klasör seçeceksin."), topDp = 2)
         val pwBox = ui.vertical()
         val pw1 = passwordField(ui, "Parola (en az 8 karakter)")
         val pw2 = passwordField(ui, "Parola tekrar")
@@ -108,6 +114,8 @@ object BackupSection {
                     password = a
                 }
                 d.dismiss()
+                val withFaces = faces.isChecked
+                Prefs.setBackupFacesSeparate(act, withFaces)
                 val now = LocalDate.now()
                 BackupFileActivity.create(act, BackupFormat.fileName(now.year, now.monthValue, now.dayOfMonth)) { uri ->
                     if (uri == null) {
@@ -118,13 +126,35 @@ object BackupSection {
                     Backup.write(act, uri, withKeys, password) { e ->
                         progress.dismiss()
                         if (e != null) message(act, "Yedek alınamadı", e)
-                        else act.toast(if (withKeys) "Şifreli yedek kaydedildi." else "Yedek kaydedildi.")
+                        else {
+                            act.toast(if (withKeys) "Şifreli yedek kaydedildi." else "Yedek kaydedildi.")
+                            if (withFaces) writeFaces(act, ui)
+                        }
                         after()
                     }
                 }
             }
         }
         d.show()
+    }
+
+    /** Kadran kaynaklarını ayrı klasöre yazar: kadran klasörü seçiliyse oraya, değilse klasör sorulur. */
+    private fun writeFaces(act: MainActivity, ui: Ui) {
+        val saved = FaceFolderStore.uri(act)?.takeIf { FaceFolderStore.hasAccess(act, it, write = true) }
+        fun run(tree: Uri, oneOff: Boolean) {
+            val progress = progress(act, ui, "Kadranlar yazılıyor…")
+            Backup.writeFaces(act, tree, releaseAfter = oneOff) { summary, err ->
+                progress.dismiss()
+                if (err != null) message(act, "Kadranlar yazılamadı", err + " Yedek dosyası kaydedildi.")
+                else if (summary != null) act.toast(summary)
+            }
+        }
+        if (saved != null) { run(saved, false); return }
+        BackupFileActivity.openTree(act) { uri ->
+            if (uri == null) { act.toast("Kadranlar klasöre yazılmadı."); return@openTree }
+            // Kadran klasörüyle aynıysa izni bırakma.
+            run(uri, oneOff = uri != FaceFolderStore.uri(act))
+        }
     }
 
     // ---------- Geri yükleme ----------

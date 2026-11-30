@@ -115,6 +115,43 @@ object Backup {
         }, "yedek-yaz").start()
     }
 
+    /**
+     * Kadran kaynaklarını (.tbwf.zip ve Band 8 .bin) [tree] içindeki "FinnsWatch_Kadranlar" klasörüne ayrı dosyalar
+     * olarak yazar. Var olan dosyaların üzerine yazılmaz. Sonuç ana iş parçacığında: (özet, hata).
+     * [releaseAfter]: tek seferlik seçilen klasörün kalıcı izni iş bitince bırakılır.
+     */
+    fun writeFaces(c: Context, tree: Uri, releaseAfter: Boolean, done: (String?, String?) -> Unit) {
+        val app = c.applicationContext
+        if (busy) { done(null, "Başka bir yedek işi sürüyor."); return }
+        busy = true
+        Thread({
+            var summary: String? = null
+            var err: String? = null
+            try {
+                val items = FaceFolderStore.exportItems(app)
+                if (items.isEmpty()) {
+                    summary = "Yazılacak kadran kaynağı yok."
+                } else {
+                    val (written, skipped) = FaceFolderStore.exportTo(app, tree, items)
+                    summary = "Kadranlar: $written yazıldı, $skipped atlandı."
+                    WatchHub.log("Kadran kaynakları yazıldı: $written yazıldı, $skipped atlandı.")
+                }
+            } catch (e: SecurityException) {
+                err = "Kadran klasörüne yazma izni yok."
+            } catch (e: Exception) {
+                err = "Kadranlar klasöre yazılamadı (${e.javaClass.simpleName})."
+                WatchHub.log(err)
+            } finally {
+                if (releaseAfter) try {
+                    app.contentResolver.releasePersistableUriPermission(tree,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                } catch (_: Exception) { }
+                busy = false
+            }
+            main.post { done(summary, err) }
+        }, "yedek-kadran").start()
+    }
+
     // ---------- Okuma ----------
 
     /** Dosyayı okur (boyut sınırıyla). Arka planda çağrılmalı. */

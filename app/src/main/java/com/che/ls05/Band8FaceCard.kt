@@ -35,6 +35,9 @@ class Band8FaceCard(private val act: MainActivity) {
     private var all = false
     private var autoRead = false
 
+    /** Yüklenmekte olan galeri kadranının kimliği (kart yazısı için); yükleme bitince boşalır. */
+    private var uploadingId = ""
+
     private var navAuto: SwitchRow? = null
     private val navTripped: TextView = ui.caption("")
 
@@ -107,13 +110,10 @@ class Band8FaceCard(private val act: MainActivity) {
             val onBand = band?.firstOrNull { it.id == e.id }
             val img = BandFaceView(act)
             img.set(Band8FaceStore.preview(e))
-            val state = when {
-                onBand == null && band == null -> "Okunmadı"
-                onBand == null -> "Telefonda"
-                onBand.active -> "Etkin"
-                else -> "Bantta"
-            }
-            FaceGrid.Tile(e.name, state, onBand?.active == true, img, ui.dp(56), ui.dp(134)) { actions(e, onBand) }
+            // Yükleme sürerken yalnızca yüklenen kartın yazısı; yüzde Band8Faces durumundan.
+            val pct = if (Band8Faces.busy && e.id == uploadingId) Regex("%(\\d+)").find(Band8Faces.status)?.groupValues?.get(1)?.toIntOrNull() ?: 0 else null
+            val state = com.che.ls05.protocol.FaceCardState.label(onBand?.active == true, pct, false, "Etkin")
+            FaceGrid.Tile(e.id, e.name, state, onBand?.active == true, img, ui.dp(56), ui.dp(134)) { actions(e, onBand) }
         })
         more.visibility = if (stored.size > SHOWN) View.VISIBLE else View.GONE
         more.text = if (all) "Daha az göster" else "Tümünü göster (${stored.size})"
@@ -258,7 +258,10 @@ class Band8FaceCard(private val act: MainActivity) {
         val d = AlertDialog.Builder(act).setTitle(if (onBand) "Galeriye ekle" else "Kadranı yükle").setView(scroll)
             .setPositiveButton(if (onBand) "Ekle" else "Yükle") { _, _ ->
                 if (saveFirst && Band8FaceStore.save(act, bytes) == null) act.toast("Galeriye kaydedilemedi.")
-                if (!onBand) withService { it.bandFaceInstall(bytes) }
+                if (!onBand) {
+                    uploadingId = parsed.id
+                    withService { it.bandFaceInstall(bytes) }
+                }
                 refresh()
             }
             .setNegativeButton("Vazgeç", null).create()

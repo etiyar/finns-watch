@@ -206,6 +206,22 @@ object Prefs {
     fun setWeatherCache(c: Context, json: String, at: Long) = p(c).edit().putString("weatherCache", json).putLong("weatherAt", at).apply()
     fun setWeatherSentAt(c: Context, at: Long) = p(c).edit().putLong("weatherSentAt", at).apply()
 
+    /** Kadran klasörü (ACTION_OPEN_DOCUMENT_TREE adresi). Cihaza özel; yedeğe girmez (BackupPolicy). */
+    fun faceFolderUri(c: Context): String? = p(c).getString("faceFolderUri", null)?.takeIf { it.isNotEmpty() }
+    fun setFaceFolderUri(c: Context, uri: String?) {
+        val e = p(c).edit()
+        if (uri == null) e.remove("faceFolderUri").remove("faceFolderSummary").remove("faceFolderAt") else e.putString("faceFolderUri", uri)
+        e.apply()
+    }
+    fun faceFolderSummary(c: Context): String = p(c).getString("faceFolderSummary", "") ?: ""
+    fun faceFolderAt(c: Context): Long = p(c).getLong("faceFolderAt", 0L)
+    fun setFaceFolderSummary(c: Context, text: String, at: Long) =
+        p(c).edit().putString("faceFolderSummary", text).putLong("faceFolderAt", at).apply()
+
+    /** Yedek alırken kadran kaynakları ayrı klasöre de yazılsın (varsayılan açık). */
+    fun backupFacesSeparate(c: Context): Boolean = p(c).getBoolean("backupFacesSeparate", true)
+    fun setBackupFacesSeparate(c: Context, value: Boolean) = p(c).edit().putBoolean("backupFacesSeparate", value).apply()
+
     /** Saate en son başarıyla yüklenen kadranın kimliği (Kadranlarım). */
     fun currentFace(c: Context): String = p(c).getString(k(c, "currentFace"), "") ?: ""
     fun setCurrentFace(c: Context, id: String) = p(c).edit().putString(k(c, "currentFace"), id).apply()
