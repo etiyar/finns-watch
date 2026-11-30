@@ -4,6 +4,24 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha7 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi, cihazda doğrulanmadı. Cihazda doğrulananlar: kadran klasörü (Klasör seç, tarama, Yenile) ve yedekte kadranlar (kullanıcı 30 Kas 2026'da bildirdi).
+
+- Kadran klasörü: Band 8 olmayan .bin dosyaları artık sessizce atlanmıyor. LS05 ham kadranıysa galeriye eklenir (aynı içerik atlanır); tanınmayan .bin ve tasarım olmayan .zip "tanınmadı/hatalı" sayılır.
+- "HSWTv1.0" imzalı LS05 kadranları: başlık, galeriye eklenirken ("Dosyadan ekle" ve klasör) galeri biçimine çevrilir (yeni kadran kimliği, veri boyu; CRC aynı). Saatte yükleme denenmedi.
+- Klasör kartı özeti: "15 kadran · bugün 11:41"; yeni varsa " · X yeni", sorun varsa " · X tanınmadı/hatalı".
+- Kadran detayı alttan açılan panel: büyük önizleme, ad, "Saatte" kapsülü, "Saate yükle" (yüklenirken düğmenin içi yüzdeyle dolar), kırmızı "Sil". Boyut ve öğe sayısı yazısı kalktı.
+- Yükleme başarısında galeri altında kalıcı yazı yok; kısa "Kadran saatte" mesajı çıkar (Band 8: "Kadran bantta"). Hata yazıları ekranda kalır.
+- Galeri: etkin olmayan kartlarda çerçeve yok, önizleme halkası ince, basınca kart hafifçe küçülür.
+- Klasör kartı: klasör seçilince üstteki "Klasör seç" gizlenir; "Kaldır" nötr renkte ve en sonda.
+- Bölüm kapsülleri kenarda solar ve seçilen kapsül görünür alana kaydırılır.
+- Saat ayarları: Rahatsız etme altında "Henüz saate gönderilmedi" kapalıyken görünmez; "Saati bul" açıklaması "30 sn titrer."; tüm satırlarda ikon.
+- Ayarlar: altbilgi "Finn's Watch 0.17.0-alpha7"; dokununca tam yapı satırı ve "Kopyala". Saatlerim kartında saatin resmi (LS05'te saattaki kadranın önizlemesi); kullanıcı kimliği satırı oku açılan saat ayrıntı paneline taşındı (Göster onay ister, Kopyala panoyu 30 sn sonra temizler; davranış aynı).
+- Yedek özeti "24 kadran (tüm saatler)" diye etiketlenir; galeri başlığı etkin LS05 galerisini sayar.
+- Diyalog düğmeleri büyük harfe çevrilmez ("Sil" artık "SIL" değil); "Sil" düğmeleri kırmızı.
+- Hareket: sayfa ve bölüm geçişinde 160 ms belirme, açılır bölümlerde 180 ms yükseklik animasyonu, düğmelerde basma ölçeği. Sistemde animasyonlar kapalıysa hiçbiri çalışmaz.
+
 ## v0.17.0-alpha6 | Geliştirme (cihazda doğrulanmadı)
 
 Derlendi, cihazda doğrulanmadı.
