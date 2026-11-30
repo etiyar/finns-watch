@@ -155,9 +155,30 @@ object FaceFolder {
     fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
+    /** .bin dosyasının türü: Band 8 kadranı, LS05 ham kadranı ya da hiçbiri. */
+    enum class BinKind { BAND8, LS05, UNKNOWN }
+
+    /**
+     * .bin içeriğini sınıflar. Önce Band 8 ("5A A5" imzası), değilse LS05 doğrulaması (boy, CRC, öğe tablosu).
+     * İkisi de tutmazsa UNKNOWN: çağıran sessizce atlamaz, hata olarak sayar.
+     */
+    fun classifyBin(bytes: ByteArray): BinKind = when {
+        com.che.ls05.protocol.band8.B8FaceFile.parse(bytes) is com.che.ls05.protocol.band8.B8FaceFile.Result.Ok -> BinKind.BAND8
+        FaceFile.parse(bytes).isSuccess -> BinKind.LS05
+        else -> BinKind.UNKNOWN
+    }
+
     /** Tek taramanın sayıları. */
     class Tally(var added: Int = 0, var skipped: Int = 0, var failed: Int = 0) {
-        fun summary(): String = "$added eklendi, $skipped atlandı, $failed hata"
+        /** Klasörde tanınan dosya sayısı (eklenen + zaten galeride olan). */
+        val recognised: Int get() = added + skipped
+
+        /** Özet: "15 kadran", yeni ya da tanınmayan varsa "15 kadran · 2 yeni · 1 tanınmadı/hatalı". */
+        fun summary(): String = buildString {
+            append(recognised).append(" kadran")
+            if (added > 0) append(" · ").append(added).append(" yeni")
+            if (failed > 0) append(" · ").append(failed).append(" tanınmadı/hatalı")
+        }
     }
 
     /** Bir dosyanın özeti galeride zaten varsa atlanır; yoksa eklenecek (ve özet bilinenlere katılır). */
