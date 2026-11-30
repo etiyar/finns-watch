@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.che.ls05.protocol.AlarmSetting
 import com.che.ls05.protocol.DndSetting
+import com.che.ls05.protocol.FaceCardState
 import com.che.ls05.protocol.ProfileSetting
 import com.che.ls05.protocol.SyncEntry
 import com.che.ls05.protocol.SyncPhase
@@ -45,6 +46,15 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val chips = ArrayList<TextView>()
     private val sections = ArrayList<LinearLayout>()
     private val addFace: View
+    private var initDone = false
+
+    // Kadran klasörü çubuğu
+    private val folderBox: LinearLayout = ui.vertical()
+    private val folderName: TextView = ui.text("", 13f, R.color.text, bold = true)
+    private val folderLine: TextView = ui.caption("")
+    private var folderScanning = false
+    private var folderError: String? = null
+    private var folderLabel: Pair<String, String>? = null
 
     // ---------- Kadranlar ----------
     private val facesBox: LinearLayout = ui.vertical()
@@ -54,6 +64,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val faceMore: Button = ui.outlineAccent("") { allFaces = !allFaces; refreshFaces() }
     private val faceStatus: TextView = ui.caption("")
     private val faceThumbs = ArrayList<Pair<String, FaceThumbView>>()
+    private var faceStates: Map<String, TextView> = emptyMap()
     private var allFaces = false
 
     /** Band 8 kadran galerisi, yerleşikler ve navigasyon kadranı. MainActivity dosya seçici sonucunu buraya verir. */
@@ -157,8 +168,23 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.icon(R.drawable.ic_plus, R.color.on_accent)?.let { addBtn.addView(it, LinearLayout.LayoutParams(ui.dp(18), ui.dp(18))) }
         ui.add(addBtn, ui.text("Dosyadan ekle", 14f, R.color.on_accent, bold = true), width = Ui.WRAP, leftDp = 6)
         addBtn.setOnClickListener { addFaceFromFile() }
-        addFace = addBtn
-        ui.add(body, ui.header("Saat", addBtn))
+        // "Klasör seç": kadranları klasörden toplu ekler (Dosyadan ekle'nin yanında).
+        val folderBtn = ui.horizontal()
+        folderBtn.gravity = Gravity.CENTER
+        folderBtn.minimumHeight = ui.dp(40)
+        folderBtn.setPadding(ui.dp(14), 0, ui.dp(14), 0)
+        folderBtn.background = ui.ripple(ui.round(ui.color(R.color.accent_bg), 20), null)
+        folderBtn.isClickable = true
+        folderBtn.isFocusable = true
+        folderBtn.contentDescription = "Kadran klasörü seç"
+        ui.add(folderBtn, ui.text("Klasör seç", 14f, R.color.accent_text, bold = true), width = Ui.WRAP)
+        folderBtn.setOnClickListener { pickFaceFolder() }
+        val addBar = ui.horizontal()
+        addBar.gravity = Gravity.CENTER_VERTICAL
+        ui.add(addBar, addBtn, width = Ui.WRAP)
+        ui.add(addBar, folderBtn, width = Ui.WRAP, leftDp = 8)
+        addFace = addBar
+        ui.add(body, ui.header("Saat", addBar))
 
         // Bölüm kapsülleri: yatay kaydırılır.
         val chipRow = ui.horizontal()
@@ -272,6 +298,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(body, alertsBox.view, topDp = 12)
 
         select(FACES)
+        initDone = true
     }
 
     /** Bölüm seçimi (Ana > Galeriyi aç da kullanır). */
@@ -281,7 +308,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         sections.forEachIndexed { k, v -> v.visibility = if (k == section) View.VISIBLE else View.GONE }
         addFace.visibility = if (section == FACES && WatchRegistry.active(act) != null) View.VISIBLE else View.GONE
         when (section) {
-            FACES -> refreshFaces()
+            FACES -> { refreshFaces(); if (initDone) autoScan() }
             NOTIFY -> notify.refresh()
             REMINDERS -> reminders.render()
         }
@@ -289,7 +316,94 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
 
     // ---------- Kadranlar ----------
 
+    override fun onShown() {
+        if (section == FACES) autoScan()
+    }
+
+    // ---------- Kadran klasörü ----------
+
+    private fun buildFolderBar() {
+        val card = ui.card(padDp = 14)
+        ui.add(card, folderName)
+        ui.add(card, folderLine, topDp = 2)
+        val row = ui.horizontal()
+        ui.add(row, ui.textButton("Yenile") { startScan(force = true) }.also { it.setTextColor(ui.color(R.color.accent_text)) }, width = Ui.WRAP)
+        ui.add(row, ui.textButton("Değiştir") { pickFaceFolder() }, width = Ui.WRAP, leftDp = 4)
+        ui.add(row, ui.textButton("Kaldır") { removeFaceFolder() }.also { it.setTextColor(ui.color(R.color.danger)) }, width = Ui.WRAP, leftDp = 4)
+        ui.add(card, row, topDp = 6)
+        ui.add(folderBox, card)
+        folderBox.setPadding(0, 0, 0, ui.dp(12))
+        folderBox.visibility = View.GONE
+    }
+
+    private fun refreshFolderBar() {
+        val uri = FaceFolderStore.uri(act)
+        folderBox.visibility = if (uri == null) View.GONE else View.VISIBLE
+        if (uri == null) return
+        val key = uri.toString()
+        val label = folderLabel?.takeIf { it.first == key }?.second
+            ?: FaceFolderStore.displayName(act, uri).also { folderLabel = key to it }
+        folderName.text = "Klasör: $label"
+        val at = Prefs.faceFolderAt(act)
+        val summary = Prefs.faceFolderSummary(act)
+        folderLine.text = when {
+            folderScanning -> "Taranıyor…"
+            folderError != null -> folderError
+            summary.isEmpty() -> "Henüz taranmadı."
+            else -> "$summary · ${Fmt.dayMs(at)}"
+        }
+        folderLine.setTextColor(ui.color(if (folderError != null && !folderScanning) R.color.warning else R.color.text2))
+    }
+
+    /** Kadranlar sekmesi açılınca: klasör seçiliyse bir kez taranır (derlenemeyenler yeniden denenmez). */
+    private fun autoScan() = startScan(force = false)
+
+    private fun startScan(force: Boolean) {
+        if (FaceFolderStore.uri(act) == null) { refreshFolderBar(); return }
+        if (FaceFolderStore.busy || folderScanning) return
+        folderScanning = true
+        folderError = null
+        refreshFolderBar()
+        FaceFolderStore.scan(act, retryFailed = force) { r ->
+            folderScanning = false
+            folderError = r.error
+            if (act.isFinishing || act.isDestroyed) return@scan
+            if (r.tally.added > 0 || r.tally.failed > 0 || force) {
+                FaceLibrary.clearPreviews()
+                refreshFaces()
+            }
+            refreshFolderBar()
+            if (force) act.toast(r.error ?: r.tally.summary())
+        }
+    }
+
+    private fun pickFaceFolder() {
+        BackupFileActivity.openTree(act) { uri ->
+            if (uri == null) return@openTree
+            FaceFolderStore.set(act, uri)
+            folderLabel = null
+            refreshFolderBar()
+            startScan(force = false)
+        }
+    }
+
+    private fun removeFaceFolder() {
+        val d = AlertDialog.Builder(act).setTitle("Klasörü kaldır")
+            .setMessage("Kadran klasörü bağlantısı kaldırılır. Galerideki kadranlar ve klasördeki dosyalar silinmez.")
+            .setPositiveButton("Kaldır") { _, _ ->
+                FaceFolderStore.clear(act)
+                folderLabel = null
+                folderError = null
+                refreshFolderBar()
+            }
+            .setNegativeButton("Vazgeç", null).create()
+        act.track(d)
+        d.show()
+    }
+
     private fun buildFaces() {
+        buildFolderBar()
+        ui.add(facesBox, folderBox)
         val head = ui.horizontal()
         ui.add(head, ui.text("Galeri", 13f, R.color.text2, bold = true), width = 0, weight = 1f)
         ui.add(head, faceCount, width = Ui.WRAP)
@@ -321,20 +435,50 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         val current = currentFace(all)
         // Saattekiler önce.
         val ordered = all.filter { it.id == current } + all.filter { it.id != current }
-        faceCount.text = "${all.size} kadran"
-        if (all.isEmpty()) {
+        if (all.isEmpty() && FaceLibrary.failed(act).isEmpty()) {
             ui.add(faceGrid, ui.caption("Henüz kadran yok. \"Dosyadan ekle\" ile .bin ya da .tbwf kadran dosyası seç."))
         }
+        // Derlenemeyen tasarımlar (klasör taramasından) en sonda "Derlenemedi" kartıyla.
+        val failed = FaceLibrary.failed(act)
+        faceCount.text = "${all.size + failed.size} kadran"
         val shown = if (allFaces) ordered else ordered.take(FACES_SHOWN)
-        FaceGrid.build(ui, faceGrid, shown.map { e ->
+        val shownFailed = if (allFaces) failed else failed.take(maxOf(0, FACES_SHOWN - shown.size))
+        val tiles = shown.map { e ->
             val th = FaceThumbView(act)
             th.set(FaceLibrary.preview(e), e.id == current)
             faceThumbs += e.id to th
-            FaceGrid.Tile(e.name, if (e.id == current) "Saatte" else "Telefonda", e.id == current, th, ui.dp(84), ui.dp(84)) { openFace(e) }
-        })
-        faceMore.visibility = if (all.size > FACES_SHOWN) View.VISIBLE else View.GONE
-        faceMore.text = if (allFaces) "Daha az göster" else "Tümünü göster (${all.size})"
+            val state = FaceCardState.label(e.id == current, uploadPercent(e.id), false, "Saatte")
+            FaceGrid.Tile(e.id, e.name, state, e.id == current, th, ui.dp(84), ui.dp(84)) { openFace(e) }
+        } + shownFailed.map { f ->
+            val th = FaceThumbView(act)
+            th.set(null, false)
+            FaceGrid.Tile("fail:${f.id}", f.name, FaceCardState.label(false, null, true, "Saatte"), false, th, ui.dp(84), ui.dp(84)) { openFailed(f) }
+        }
+        faceStates = FaceGrid.build(ui, faceGrid, tiles)
+        val total = all.size + failed.size
+        faceMore.visibility = if (total > FACES_SHOWN) View.VISIBLE else View.GONE
+        faceMore.text = if (allFaces) "Daha az göster" else "Tümünü göster ($total)"
         refreshFaceProgress()
+    }
+
+    /** Bu kartın yüklemesi sürüyorsa yüzde, değilse null. */
+    private fun uploadPercent(id: String): Int? = if (WatchHub.faceBusy && WatchHub.faceId == id) WatchHub.facePercent else null
+
+    /** Derlenemeyen kayıt: hata notu, yeniden dene, sil. */
+    private fun openFailed(f: FaceLibrary.Failed) {
+        val d = AlertDialog.Builder(act).setTitle(f.name)
+            .setMessage("Bu tasarım kadrana derlenemedi.\n\n${f.message}")
+            .setPositiveButton("Yeniden dene") { _, _ ->
+                val app = act.applicationContext
+                Thread({
+                    FaceLibrary.retryFailed(app, f.id)
+                    act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) refreshFaces() }
+                }, "kadran-yeniden").start()
+            }
+            .setNeutralButton("Sil") { _, _ -> FaceLibrary.delete(act, f.id); refreshFaces() }
+            .setNegativeButton("Vazgeç", null).create()
+        act.track(d)
+        d.show()
     }
 
     /** Yükleme ilerlemesi: ilgili önizlemenin halkası ve durum satırı. */
@@ -342,6 +486,10 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         val busy = WatchHub.faceBusy
         val id = WatchHub.faceId
         faceThumbs.forEach { (k, v) -> v.setProgress(if (busy && k == id) WatchHub.facePercent else -1) }
+        val current = Prefs.currentFace(act)
+        faceStates.forEach { (k, v) ->
+            if (!k.startsWith("fail:")) FaceGrid.setState(ui, v, FaceCardState.label(k == current, uploadPercent(k), false, "Saatte"), k == current)
+        }
         val text = WatchHub.faceText
         faceStatus.text = text
         faceStatus.setTextColor(ui.color(if (WatchHub.facePhase == FaceUpload.Phase.FAILED) R.color.warning else R.color.text2))

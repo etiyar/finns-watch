@@ -304,6 +304,25 @@ object CellLayout {
         return Cell(top, top + h, w)
     }
 
+    /**
+     * Karakter resimlerinin boyları. Rakamlar eskisi gibi tek tek (uzun kenar = 240*size). Rakam olmayanlar
+     * (virgül, nokta, iki nokta, tire...) rakamların ölçeğiyle küçültülür: dar bir resim hücreyi doldurmak için
+     * büyütülmez. Rakam resmi yoksa her resim tek tek ölçeklenir. [dims]: karakter → [genişlik, yükseklik].
+     */
+    fun charImageSizes(dims: Map<Char, IntArray>, size: Double): Map<Char, IntArray> {
+        val digits = dims.filterKeys { it in '0'..'9' }
+        val ref = digits.values.maxOfOrNull { maxOf(it[0], it[1]) }
+        val out = LinkedHashMap<Char, IntArray>()
+        for ((c, d) in dims) {
+            out[c] = if (c in '0'..'9' || ref == null || ref <= 0) imageSize(d[0], d[1], size)
+            else {
+                val k = TbwfSpec.SCREEN * size / ref
+                intArrayOf(maxOf(1, (d[0] * k).roundToInt()), maxOf(1, (d[1] * k).roundToInt()))
+            }
+        }
+        return out
+    }
+
     /** resourceCharacter resminin boyu: uzun kenar = 240*size. */
     fun imageSize(srcW: Int, srcH: Int, size: Double): IntArray {
         val long = TbwfSpec.SCREEN * size

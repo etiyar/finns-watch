@@ -40,6 +40,14 @@ class BackupFileActivity : Activity() {
             launch(c, i, done)
         }
 
+        /** Klasör seç (ACTION_OPEN_DOCUMENT_TREE). Kalıcı okuma/yazma izni [deliver] içinde alınır. */
+        fun openTree(c: Context, done: (Uri?) -> Unit) {
+            val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+            launch(c, i, done)
+        }
+
         private fun launch(c: Context, request: Intent, done: (Uri?) -> Unit) {
             pending = done
             c.startActivity(Intent(c, BackupFileActivity::class.java).putExtra(EXTRA_REQUEST, request))

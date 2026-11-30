@@ -16,7 +16,7 @@ object BackupPolicy {
     /** Kadran klasörleri ve izinli dosya adları. */
     val FILE_DIRS = listOf("faces", "band8faces")
     private val FILE_NAME = mapOf(
-        "faces" to Regex("^[0-9]{1,20}\\.(face|name|tbwf)$"),
+        "faces" to Regex("^[0-9]{1,20}\\.(face|name|tbwf|err)$"),
         "band8faces" to Regex("^[0-9]{1,20}\\.(bin|png|txt)$"),
     )
 
@@ -24,6 +24,8 @@ object BackupPolicy {
     private val RUNTIME_EXACT = setOf(
         "serviceEnabled", "repeatState", "weatherCache", "weatherAt", "weatherSentAt", "lostSnoozeUntil",
         "calendarScheduled", "calendarSent", "scheduledCustom", "band8NavPrevFace",
+        // Kadran klasörü cihaza özeldir (kalıcı izin bu telefonda verildi): yedeğe girmez, geri yüklemede korunur.
+        "faceFolderUri", "faceFolderSummary", "faceFolderAt",
     )
     private val RUNTIME_PREFIX = listOf("customSent:", "last:")
 

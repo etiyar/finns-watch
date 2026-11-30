@@ -3,6 +3,7 @@ package com.che.ls05
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.che.ls05.protocol.FaceFolder
 import com.che.ls05.protocol.band8.B8FaceBin
 import com.che.ls05.protocol.band8.B8FaceFile
 import java.io.File
@@ -40,6 +41,22 @@ object Band8FaceStore {
         }
         return entry(c, ok.id)
     }
+
+    private val hashCache = HashMap<String, Triple<Long, Long, String>>()
+
+    /** Galerideki .bin dosyalarının özetleri (klasör taramasında yinelemeyi önler). */
+    fun hashes(c: Context): MutableSet<String> {
+        val out = HashSet<String>()
+        for (f in dir(c).listFiles { x -> x.name.endsWith(".bin") }.orEmpty()) {
+            val cached = hashCache[f.name]
+            val h = if (cached != null && cached.first == f.length() && cached.second == f.lastModified()) cached.third
+            else FaceFolder.sha256(f.readBytes()).also { hashCache[f.name] = Triple(f.length(), f.lastModified(), it) }
+            out += h
+        }
+        return out
+    }
+
+    fun has(c: Context, id: String): Boolean = id.all { it in '0'..'9' } && File(dir(c), "$id.bin").exists()
 
     fun remove(c: Context, id: String) {
         if (!id.all { it in '0'..'9' }) return

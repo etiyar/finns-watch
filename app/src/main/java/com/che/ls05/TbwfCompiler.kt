@@ -25,8 +25,12 @@ import com.che.ls05.protocol.FaceWriter
 import com.che.ls05.protocol.GlyphBox
 import com.che.ls05.protocol.HandGeometry
 import com.che.ls05.protocol.Rgb565Encode
+import com.che.ls05.protocol.TbwfChars
+import com.che.ls05.protocol.TbwfFonts
+import com.che.ls05.protocol.TbwfFormat
 import com.che.ls05.protocol.TbwfIcons
 import com.che.ls05.protocol.TbwfSpec
+import com.che.ls05.protocol.TbwfText
 import com.che.ls05.protocol.TbwfSpec.Kind
 import com.che.ls05.protocol.placeInCell
 import org.json.JSONArray
@@ -56,15 +60,7 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
         private const val JSON = "TiBoWaFe.json"
 
         /** "PK" ile başlayan ve TiBoWaFe.json girdisi olan zip (ad, zip dizininde düz metin durur). */
-        fun isTbwf(b: ByteArray): Boolean {
-            if (b.size < 4 || b[0] != 'P'.code.toByte() || b[1] != 'K'.code.toByte()) return false
-            val key = JSON.toByteArray(Charsets.US_ASCII)
-            outer@ for (i in 0..b.size - key.size) {
-                for (j in key.indices) if (b[i + j] != key[j]) continue@outer
-                return true
-            }
-            return false
-        }
+        fun isTbwf(b: ByteArray): Boolean = TbwfFormat.isTbwf(b)
     }
 
     private val texts = FaceTexts(locale)
@@ -318,17 +314,13 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
     }
 
     private val bundled = mapOf(
+        "oswald_regular" to R.font.oswald_regular,
         "oswald_medium" to R.font.oswald_medium,
         "fira_sans_condensed_regular" to R.font.fira_sans_condensed_regular,
         "fira_sans_condensed_medium" to R.font.fira_sans_condensed_medium,
+        "rubik_bold" to R.font.rubik_bold,
         "rubik_medium" to R.font.rubik_medium,
         "rubik_light" to R.font.rubik_light,
-    )
-
-    private val system = setOf(
-        "sans-serif", "sans-serif-thin", "sans-serif-light", "sans-serif-medium", "sans-serif-black",
-        "sans-serif-condensed", "sans-serif-condensed-light", "sans-serif-condensed-medium",
-        "monospace", "casual", "serif", "cursive", "sans-serif-smallcaps", "serif-monospace",
     )
 
     private fun typeface(family: String, label: String): Typeface = typefaces.getOrPut(family) {
@@ -340,9 +332,8 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
                 warnings += "$label: '$family' yazı tipi açılamadı; benzeri kullanıldı."
                 similar(family)
             }
-            family in system -> Typeface.create(family, Typeface.NORMAL)
-            family.startsWith("oswald_") || family.startsWith("rubik_") || family.startsWith("fira_sans_condensed_") ||
-                family.startsWith("big_shoulders_text_") -> {
+            family in TbwfFonts.SYSTEM -> Typeface.create(family, Typeface.NORMAL)
+            TbwfFonts.isHaylouEmbedded(family) -> {
                 warnings += "$label: '$family' yazı tipi uygulamada yok; benzeri kullanıldı."
                 similar(family)
             }
@@ -355,17 +346,8 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
 
     /** Hello Haylou'ya gömülü bir ailenin en yakın sistem karşılığı. */
     private fun similar(family: String): Typeface {
-        val weight = family.substringAfterLast('_')
-        val condensed = !family.startsWith("rubik_")
-        val base = when (weight) {
-            "thin", "extralight" -> if (condensed) "sans-serif-condensed-light" else "sans-serif-thin"
-            "light" -> if (condensed) "sans-serif-condensed-light" else "sans-serif-light"
-            "medium", "semibold" -> if (condensed) "sans-serif-condensed-medium" else "sans-serif-medium"
-            "black", "extrabold" -> if (condensed) "sans-serif-condensed" else "sans-serif-black"
-            else -> if (condensed) "sans-serif-condensed" else "sans-serif"
-        }
-        val bold = weight == "bold" || weight == "extrabold" || (condensed && weight == "black")
-        return Typeface.create(base, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        val sim = TbwfFonts.similar(family)
+        return Typeface.create(sim.systemFamily, if (sim.bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun zipFont(family: String, label: String): Typeface {
@@ -429,7 +411,7 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
         val frames = ArrayList<IntArray>()
         val w: Int
         val h: Int
-        if (p != null) {
+        if (TbwfText.source(p != null, item.json.optJSONObject("resourceCharacter") != null) == TbwfText.Source.FONT && p != null) {
             val cell = digitCell(p, TbwfSpec.measureSet(item.name, props, texts))
             if (cell.width <= 0 || cell.height <= 0) {
                 warnings += "${item.spec.label}: yazı tipinde rakam yok, çizilmedi."
@@ -451,12 +433,10 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
             }
             val dir = TbwfSpec.characterDir(rc.optString("resource", item.name))
             val size = rc.optDouble("size", 0.1)
-            val imgs = chars.map { s ->
-                val n = TbwfSpec.characterFile(s[0])
-                val path = "$dir$n.png"
-                if (n == null || file(path) == null) null else png(path, item.spec.label)
-            }
-            val sizes = imgs.map { b -> b?.let { CellLayout.imageSize(it.width, it.height, size) } }
+            val imgs = chars.map { s -> charPng(dir, s[0], item.spec.label) }
+            val byChar = CellLayout.charImageSizes(
+                chars.indices.filter { imgs[it] != null }.associate { chars[it][0] to intArrayOf(imgs[it]!!.width, imgs[it]!!.height) }, size)
+            val sizes = chars.map { s -> byChar[s[0]] }
             w = sizes.maxOfOrNull { it?.get(0) ?: 0 } ?: 0
             h = sizes.maxOfOrNull { it?.get(1) ?: 0 } ?: 0
             if (w <= 0 || h <= 0) {
@@ -483,14 +463,64 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
         return Cells(x, y, w, h, frames, sample.length)
     }
 
-    /** Ayırıcı ya da birim işareti: rakam hücresi gibi ölçülür, arka plana çizilir. */
+    /** Karakter resmi (_colon, _dot, _slash, _minus… adaylarından ilki). Yoksa null, uyarı yazmaz. */
+    private fun charPng(dir: String, c: Char, label: String): Bitmap? =
+        TbwfChars.find(files.keys, dir, c)?.let { png(it, label) }
+
+    /** Karakter resimlerinden oluşan hücre: resim boyları ve ortak hücre ölçüsü. */
+    private class CharSet(val imgs: Map<Char, Bitmap>, val sizes: Map<Char, IntArray>, val w: Int, val h: Int)
+
+    private fun charSet(item: Item, chars: Collection<Char>): CharSet? {
+        val rc = item.json.optJSONObject("resourceCharacter") ?: return null
+        val dir = TbwfSpec.characterDir(rc.optString("resource", item.name))
+        val size = rc.optDouble("size", 0.1)
+        val imgs = LinkedHashMap<Char, Bitmap>()
+        for (c in chars.toSet()) charPng(dir, c, item.spec.label)?.let { imgs[c] = it }
+        if (imgs.isEmpty()) return null
+        val sizes = CellLayout.charImageSizes(imgs.mapValues { (_, b) -> intArrayOf(b.width, b.height) }, size)
+        val w = sizes.values.maxOf { it[0] }
+        val h = sizes.values.maxOf { it[1] }
+        if (w <= 0 || h <= 0) return null
+        return CharSet(imgs, sizes, w, h)
+    }
+
+    /** [cell] içinde ortalanmış karakter resmini (x, y) hücresine çizer; hücreye sığmazsa orantılı küçültür. */
+    private fun drawCharImage(dial: Canvas, cs: CharSet, c: Char, x: Int, y: Int, cw: Int, ch: Int) {
+        val img = cs.imgs[c] ?: return
+        var sw = cs.sizes.getValue(c)[0]
+        var sh = cs.sizes.getValue(c)[1]
+        if (sw > cw || sh > ch) {
+            val k = minOf(cw.toFloat() / sw, ch.toFloat() / sh)
+            sw = Math.round(sw * k); sh = Math.round(sh * k)
+        }
+        if (sw <= 0 || sh <= 0) return
+        val l = x + Math.round((cw - sw) / 2f)
+        val t = y + Math.round((ch - sh) / 2f)
+        dial.drawBitmap(img, null, Rect(l, t, l + sw, t + sh), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    }
+
+    /** Ayırıcı ya da birim işareti: rakam hücresi gibi ölçülür, arka plana çizilir. Yazı tipi yoksa karakter resmiyle. */
     private fun drawSeparator(dial: Canvas, item: Item) {
         val p = fontPaint(item)
+        val props = item.json.optInt("properties", 0)
         if (p == null) {
-            warnings += "${item.spec.label}: yazı tipi yok, çizilmedi."
+            if (item.json.optJSONObject("resourceCharacter") == null) {
+                warnings += "${item.spec.label}: yazı tipi ya da karakter resmi yok, çizilmedi."
+                return
+            }
+            val text = if (item.spec.kind == Kind.SIGN && item.name == "weatherTemperatureUnitSign") TbwfText.signText(props)
+                else TbwfSpec.sample(item.name, props, texts) ?: return
+            val set = if (item.spec.kind == Kind.SEPARATOR) TbwfSpec.measureSet(item.name, props, texts) else text
+            val cs = charSet(item, set.toList() + text.toList())
+            if (cs == null || text.any { it !in cs.imgs }) {
+                warnings += "${item.spec.label}: karakter resmi yok (${text.filter { cs == null || it !in cs.imgs }}), çizilmedi."
+                return
+            }
+            val x = TbwfSpec.screenX(item.json.optDouble("x", 0.0), props, cs.w, text.length)
+            val y = TbwfSpec.screenY(item.json.optDouble("y", 0.0))
+            for ((i, ch) in text.withIndex()) drawCharImage(dial, cs, ch, x + i * cs.w, y, cs.w, cs.h)
             return
         }
-        val props = item.json.optInt("properties", 0)
         val text = TbwfSpec.sample(item.name, props, texts) ?: return
         val set = if (item.spec.kind == Kind.SEPARATOR) TbwfSpec.measureSet(item.name, props, texts) else text
         val cell = digitCell(p, set)
@@ -504,21 +534,36 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
         dial.restore()
     }
 
-    /** Pil "100%" ve sıcaklık "-10°": saatte % ve ° karesi yok; işaret son hücrenin yerine arka plana çizilir. */
+    /**
+     * Pil "100%" ve sıcaklık "-10°": saatte % ve ° karesi yok; işaret son hücrenin yerine arka plana çizilir.
+     * Yazı tipi varsa yazıyla, yoksa karakter resmiyle (_percent, _degree).
+     */
     private fun drawInlineSign(dial: Canvas, item: Item) {
-        val p = fontPaint(item) ?: return
         val props = item.json.optInt("properties", 0)
         val sample = TbwfSpec.sample(item.name, props, texts) ?: return
+        val sign = sample.last()
+        val p = fontPaint(item)
+        if (p == null) {
+            val cs = charSet(item, TbwfSpec.frameTexts(texts).map { it[0] } + sign)
+            if (cs == null || sign !in cs.imgs) {
+                if (item.json.optJSONObject("resourceCharacter") != null) warnings += "${item.spec.label}: işaret resmi yok ($sign), çizilmedi."
+                return
+            }
+            val digitW = TbwfSpec.frameTexts(texts).mapNotNull { cs.sizes[it[0]]?.get(0) }.maxOrNull() ?: cs.w
+            val digitH = TbwfSpec.frameTexts(texts).mapNotNull { cs.sizes[it[0]]?.get(1) }.maxOrNull() ?: cs.h
+            val x = TbwfSpec.screenX(item.json.optDouble("x", 0.0), props, digitW, sample.length) + (sample.length - 1) * digitW
+            val y = TbwfSpec.screenY(item.json.optDouble("y", 0.0))
+            drawCharImage(dial, cs, sign, x, y, digitW, digitH)
+            return
+        }
         val cell = digitCell(p, TbwfSpec.measureSet(item.name, props, texts))
         if (cell.width <= 0 || cell.height <= 0) return
-        val sign = sample.last().toString()
         val sp = Paint(p)
-        var g = bounds(sp, sign)
-        var guard = 0
-        while ((g.width > cell.width || g.height > cell.height) && guard++ < 40) {
-            sp.textSize = sp.textSize * 0.9f
-            g = bounds(sp, sign)
+        sp.textSize = TbwfText.fitSignSize(sp.textSize, cell.width, cell.height) { z ->
+            sp.textSize = z
+            bounds(sp, sign.toString())
         }
+        val g = bounds(sp, sign.toString())
         val x = TbwfSpec.screenX(item.json.optDouble("x", 0.0), props, cell.width, sample.length) + (sample.length - 1) * cell.width
         val y = TbwfSpec.screenY(item.json.optDouble("y", 0.0))
         val col = colors(item.json)
@@ -526,7 +571,7 @@ class TbwfCompiler(private val ctx: Context, locale: Locale = FaceTexts.defaultL
         dial.translate(x.toFloat(), y.toFloat())
         applyColor(sp, col, 0f, cell.width.toFloat(), 0f, -cell.top.toFloat(), cell.width / 2f, -cell.top / 2f,
             minOf(cell.width / 2f, cell.height / 2f))
-        dial.drawText(sign, -g.left.toFloat(), -cell.top.toFloat(), sp)
+        dial.drawText(sign.toString(), -g.left.toFloat(), -cell.top.toFloat(), sp)
         dial.restore()
     }
 

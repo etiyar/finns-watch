@@ -4,6 +4,18 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha6 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi, cihazda doğrulanmadı.
+
+- .tbwf kadranlar: resimli ayırıcılar (saat, tarih, yıl; _colon, _dot, _slash, _hyphen/_minus), resimli derece ve yüzde işaretleri. Yazı tipiyle çizim aynen sürer. Yazı tipi yoksa karakter resmine, resim de yoksa uyarıya düşer.
+- Yeni gömülü yazı tipleri: Oswald Regular, Rubik Bold (OFL). Eski eşlemeler korunur.
+- Rakam resimlerinde virgül, nokta, iki nokta gibi dar karakterler hücreyi doldurmak için büyütülmez; rakamla aynı ölçekte çizilir ("3,42").
+- Saat > Kadranlar: "Klasör seç". Klasördeki .tbwf, .tbwf.zip ve Band 8 .bin dosyaları Kadranlar sekmesi her açıldığında ve "Yenile" ile galeriye eklenir; aynı içerik atlanır, klasörden silinen dosya galeriden silinmez. Özet: "N eklendi, M atlandı, K hata". Klasör değiştirilir ya da kaldırılır; klasör adresi yedeğe girmez.
+- Kart yazıları: etkin kadranda yeşil çerçeve ve "Saatte" (Band 8: "Etkin"); diğer kartlarda yazı yok. Yalnızca durum varsa "Yükleniyor %N" ya da "Derlenemedi" çıkar. Kart yüksekliği aynı kalır.
+- Yedek: "Kadranları ayrı klasöre de yaz" (varsayılan açık). Kadran klasörü seçiliyse oraya, değilse yedekten sonra sorulan klasöre, "FinnsWatch_Kadranlar" altına .tbwf.zip ve .bin dosyaları ayrı yazılır. Var olanların üzerine yazılmaz, aynı içerik atlanır. .fwb yedeği ve parola davranışı aynı.
+- DURUM.md eklendi (yeni oturumlar için tek sayfalık güncel durum).
+
 ## v0.17.0-alpha5 | Geliştirme (cihazda doğrulanmadı)
 
 - Yedekleme: "Yedek yazılamadı (SecurityException)" hatası giderildi. Dosya seçme ekranı kapanınca geçici yazma izni düşüyordu; artık kalıcı izin alınıyor.

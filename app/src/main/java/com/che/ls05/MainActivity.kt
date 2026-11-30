@@ -330,6 +330,7 @@ class MainActivity : Activity(), WatchHub.Observer {
         pages.forEachIndexed { k, p -> p.view.visibility = if (k == i) View.VISIBLE else View.GONE }
         tabs.forEachIndexed { k, t -> ui.setTab(t, k == i) }
         pages[i].refresh()
+        pages[i].onShown()
     }
 
     /** Saat sekmesini belirli bölümle açar (Ana > Galeriyi aç). */
