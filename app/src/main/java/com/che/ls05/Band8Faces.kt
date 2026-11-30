@@ -152,7 +152,9 @@ class Band8Faces(
                 val ms = android.os.SystemClock.elapsedRealtime() - installStartedAt
                 log("Band 8 kadran kurulumu ${if (reason == null) "bitti" else "durdu"}: kimlik=${p.first}, boy=${p.second.size}, süre=${ms} ms")
                 listener?.invoke(Event.Installed(p.first, p.second.size, ms, 0, reason))
-                setStatus(if (reason == null) "Yüklendi. Listede görünüyorsa \"Etkin yap\" ile seç." else "Yükleme durdu: $reason")
+                // Başarıda kalıcı yazı yok; kısa mesaj gösterilir. Hata metni ekranda kalır.
+                setStatus(if (reason == null) "" else "Yükleme durdu: $reason")
+                if (reason == null) WatchHub.notice("Kadran bantta")
                 if (reason == null) main.postDelayed({ read() }, LIST_AFTER_UPLOAD_MS)
             }
         })

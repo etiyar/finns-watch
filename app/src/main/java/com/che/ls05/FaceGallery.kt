@@ -10,7 +10,7 @@ import android.widget.TextView
  * Saat > Kadranlar ızgarası: 3 sütun, her döşemede önizleme ve ad. Durum yazısı yalnızca durum varsa:
  * etkin kadranda "Saatte" (Band 8: "Etkin"), yüklenirken "Yükleniyor %N", derlenemediyse "Derlenemedi".
  * Diğer kartlarda yazı yoktur ama satır yeri ayrılır; kart yükseklikleri tutarlı kalır.
- * Etkinin çerçevesi 2 dp yeşil. LS05 (yuvarlak) ve Band 8 (dikdörtgen) galerisi ortak kullanır.
+ * Etkinin çerçevesi 2 dp yeşil; diğerlerinde çerçeve yok. LS05 (yuvarlak) ve Band 8 (dikdörtgen) galerisi ortak kullanır.
  */
 object FaceGrid {
 
@@ -52,13 +52,16 @@ object FaceGrid {
     private fun tile(ui: Ui, t: Tile, states: MutableMap<String, TextView>): View {
         val col = ui.vertical()
         col.gravity = Gravity.CENTER_HORIZONTAL
+        // Yalnızca etkin döşemenin 2 dp yeşil çerçevesi var; diğerlerinde çerçeve yok (kart içinde halka görünümü olmasın).
         val shape = ui.round(ui.color(R.color.card), 18)
-        shape.setStroke(ui.dp(if (t.active) 2 else 1), ui.color(if (t.active) R.color.accent else R.color.border))
+        if (t.active) shape.setStroke(ui.dp(2), ui.color(R.color.accent))
         col.background = ui.ripple(shape, null)
         col.setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(10))
         col.isClickable = true
         col.isFocusable = true
         col.setOnClickListener { t.onClick() }
+        // Basınca 0.97'ye küçülür, bırakınca 100 ms'de döner (animasyonlar kapalıysa yok).
+        ui.pressScale(col)
         col.addView(t.preview, LinearLayout.LayoutParams(t.previewW, t.previewH))
         val name = ui.text(t.name, 12f, R.color.text, bold = true)
         name.gravity = Gravity.CENTER
