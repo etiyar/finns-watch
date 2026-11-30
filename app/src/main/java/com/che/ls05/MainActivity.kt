@@ -238,6 +238,11 @@ class MainActivity : Activity(), WatchHub.Observer {
 
     fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
+    /** Alt ortada ~3 sn kalan tek satırlık bilgi (kalıcı yazı bırakmaz). */
+    val snack: Snack by lazy { Snack(this, ui) }
+
+    override fun onNotice(text: String) = snack.show(text)
+
     /** Saat hazırsa servis; değilse Toast ve null. */
     fun readyService(): WatchService? {
         val s = WatchHub.service
@@ -256,6 +261,16 @@ class MainActivity : Activity(), WatchHub.Observer {
     fun track(d: Dialog) {
         dialogs.removeAll { !it.isShowing }
         dialogs += d
+        // Silme düğmeleri kırmızı: pencere gösterildikten hemen sonra boyanır (show() çağırandan sonra çalışır).
+        if (d is android.app.AlertDialog) handler.post { paintDanger(d) }
+    }
+
+    private fun paintDanger(d: android.app.AlertDialog) {
+        if (!d.isShowing) return
+        for (which in intArrayOf(android.app.AlertDialog.BUTTON_POSITIVE, android.app.AlertDialog.BUTTON_NEGATIVE, android.app.AlertDialog.BUTTON_NEUTRAL)) {
+            val b = d.getButton(which) ?: continue
+            if (b.text.toString() == "Sil") b.setTextColor(ui.color(R.color.danger))
+        }
     }
 
     fun pickTime(hour: Int, minute: Int, done: (Int, Int) -> Unit) {
@@ -331,7 +346,12 @@ class MainActivity : Activity(), WatchHub.Observer {
         tabs.forEachIndexed { k, t -> ui.setTab(t, k == i) }
         pages[i].refresh()
         pages[i].onShown()
+        if (i != lastFaded) Motion.fadeIn(pages[i].view)
+        lastFaded = i
     }
+
+    /** Sayfa geçişinde yumuşak belirme (160 ms); aynı sekmeye yeniden dokunmada yok. */
+    private var lastFaded = -1
 
     /** Saat sekmesini belirli bölümle açar (Ana > Galeriyi aç). */
     fun openWatchSection(section: Int) {
