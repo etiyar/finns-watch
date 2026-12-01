@@ -109,6 +109,11 @@
             android:name=".ReminderReceiver"
             android:exported="false" />
 
+        <!-- Yağmur uyarısı alarmları (akşam ve gün içi kontrol) -->
+        <receiver
+            android:name=".RainReceiver"
+            android:exported="false" />
+
         <!-- Sleep as Android saat eklentisi (DIY). Sleep as Android bu pakete doğrudan yayın gönderir.
              Ayar kapalıyken ya da etkin saat Band 8 değilken gelenler yok sayılır. -->
         <receiver

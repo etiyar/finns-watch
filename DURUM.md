@@ -1,9 +1,9 @@
 # Finn's Watch | DURUM (önce bunu oku)
 
-Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha6.
+Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha8.
 
 ## Sürüm ve dal
-- Geliştirme dalı: `dev/v0.17`. Güncel sürüm: **0.17.0-alpha6** (derlendi, cihazda doğrulanmadı).
+- Geliştirme dalı: `dev/v0.17`. Güncel sürüm: **0.17.0-alpha8** (derlendi, cihazda doğrulanmadı). alpha8, PR #49 (alpha7) üstüne kurulu bir dalda (`feat/v0.17-alpha8-rain`).
 - `main` kararlı sürüm içindir. İşe başlamadan uzak dalın son commit'ini ve açık PR'ları kontrol et.
 
 ## Saatler
@@ -12,14 +12,32 @@ Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha6.
 
 ## Açık işler
 - Band 8 yeniden eşleştirme ve kadran/bildirim denemelerinin tekrarı.
-- alpha6 özelliklerinin cihazda denenmesi (aşağıda).
+- alpha6, alpha7 ve alpha8 özelliklerinin cihazda denenmesi (aşağıda).
 - Band 8 bildirim dayanıklılığı: kapalı uygulama filtresi, telefon açılışında bağlantı (`docs/PLAN.md`).
 - Band 8 hava, hareketsizlik, kural titreşimi.
 
+## Cihazda doğrulandı
+- Kadran klasörü (Klasör seç, otomatik tarama, Yenile) ve yedekte kadranlar: kullanıcı 30 Kas 2026'da cihazda klasör seçmenin çalıştığını ve testlerinin geçtiğini bildirdi.
+
+## Cihazda doğrulanmamış (alpha8)
+- Yağmur uyarısı (Saat > Hava durumu): akşam saatlerinde (varsayılan 20:00, 21:00) alarmın gerçekten zamanında çalışması, tam zamanlı izin yokken pencere gecikmesi, Doze/uyku altında davranış, telefon yeniden başlatınca ve saat dilimi değişince yeniden kurulum.
+- "Şimdi dene", telefon bildirimi ("Yağmur uyarısı" kanalı) ve saate gidiş (LS05 ve Band 8); saat bağlı değilken yalnızca telefon.
+- Gün içi "Yağmur yaklaşınca uyar" (saat başı kontrol, aynı blok için tek uyarı).
+- Band 8'de Hava durumu kutusunun görünmesi (yalnızca şehir ve yağmur uyarısı).
+
+## Cihazda doğrulanmamış (alpha7)
+- Klasör taraması: LS05 ham .bin dosyaları eklenir; tanınmayan .bin ve tasarım olmayan .zip "tanınmadı/hatalı" sayılır. Klasör kartı özeti "N kadran · X yeni · Y tanınmadı/hatalı".
+- "HSWTv1.0" imzalı LS05 kadranlarının başlığı galeriye eklenirken düzeltilir ("Dosyadan ekle" ve klasör). Saatte yüklenip çalıştığı denenmedi.
+- Kadran detayı alttan açılan panel (Saate yükle düğmesinde yüzde, Saatte, Sil); yükleme sonrası kısa "Kadran saatte" mesajı.
+- Galeri cilası (çerçevesiz döşeme, basınca küçülme), klasör kartı ve bölüm kapsülleri düzeni, Saat ayarları ikonları.
+- Ayarlar: kısa sürüm satırı ve yapı bilgisi penceresi; Saatlerim kartında kadran önizlemeli resim, kimlik satırı saat ayrıntı panelinde.
+- Diyalog düğmeleri büyük harfe çevrilmez ("Sil"), "Sil" kırmızı.
+- Yedek özetinde "N kadran (tüm saatler)" etiketi; galeri sayısı yalnızca etkin LS05 galerisini sayar.
+- Sayfa, bölüm ve açılır bölüm geçişlerinde kısa hareket (sistemde animasyonlar kapalıysa yok).
+
 ## Cihazda doğrulanmamış (alpha6)
 - .tbwf resimli ayırıcılar/işaretler, yeni yazı tipleri (oswald_regular, rubik_bold), rakam hücre hizası.
-- Kadran klasörü (Klasör seç, otomatik tarama, Yenile) ve kart yazıları.
-- Yedekte kadranların ayrı klasöre yazılması.
+- Kart yazıları.
 - alpha3-alpha5 değişiklikleri (navigasyon kadranı, galeri ızgarası, hava şehri, saati bul durdurma, yedek izni) cihazda doğrulanmadı.
 
 ## Çalışma kuralları

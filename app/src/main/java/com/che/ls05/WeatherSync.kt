@@ -31,7 +31,7 @@ object WeatherSync {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var fetching = false
 
-    private fun get(url: String): String {
+    internal fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = TIMEOUT_MS
         c.readTimeout = TIMEOUT_MS

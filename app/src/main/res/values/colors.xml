@@ -35,4 +35,6 @@
     <color name="icon_case">#39414B</color>
     <color name="icon_mint">#7FE3C3</color>
     <color name="icon_white">#F3F4F2</color>
+    <color name="snack_bg">#26302C</color>
+    <color name="snack_text">#FFFFFF</color>
 </resources>

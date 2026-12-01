@@ -206,6 +206,37 @@ object Prefs {
     fun setWeatherCache(c: Context, json: String, at: Long) = p(c).edit().putString("weatherCache", json).putLong("weatherAt", at).apply()
     fun setWeatherSentAt(c: Context, at: Long) = p(c).edit().putLong("weatherSentAt", at).apply()
 
+    // Yağmur uyarısı. Ayarlar yedeğe girer; son kontrol, önbellek ve gönderim kaydı girmez (BackupPolicy).
+    fun rainOn(c: Context): Boolean = p(c).getBoolean("rainOn", false)
+    fun setRainOn(c: Context, on: Boolean) = p(c).edit().putBoolean("rainOn", on).apply()
+    fun rainTimes(c: Context): List<Int> = com.che.ls05.protocol.RainPlanner.decodeTimes(p(c).getString("rainTimes", null))
+    fun setRainTimes(c: Context, list: List<Int>) =
+        p(c).edit().putString("rainTimes", com.che.ls05.protocol.RainPlanner.encodeTimes(list)).apply()
+    fun rainStart(c: Context): Int = p(c).getInt("rainStart", com.che.ls05.protocol.RainPlanner.DEFAULT_START)
+    fun rainEnd(c: Context): Int = p(c).getInt("rainEnd", com.che.ls05.protocol.RainPlanner.DEFAULT_END)
+    fun setRainWindow(c: Context, start: Int, end: Int) = p(c).edit().putInt("rainStart", start).putInt("rainEnd", end).apply()
+    fun rainThreshold(c: Context): Int = p(c).getInt("rainThreshold", com.che.ls05.protocol.RainPlanner.DEFAULT_THRESHOLD)
+    fun setRainThreshold(c: Context, v: Int) = p(c).edit().putInt("rainThreshold", v).apply()
+    fun rainSoonOn(c: Context): Boolean = p(c).getBoolean("rainSoonOn", false)
+    fun setRainSoonOn(c: Context, on: Boolean) = p(c).edit().putBoolean("rainSoonOn", on).apply()
+    fun rainSoonLead(c: Context): Int = p(c).getInt("rainSoonLead", 1).coerceIn(1, 3)
+    fun setRainSoonLead(c: Context, v: Int) = p(c).edit().putInt("rainSoonLead", v).apply()
+    fun rainNone(c: Context): Boolean = p(c).getBoolean("rainNone", false)
+    fun setRainNone(c: Context, on: Boolean) = p(c).edit().putBoolean("rainNone", on).apply()
+    fun rainSettings(c: Context) = com.che.ls05.protocol.RainSettings(
+        startHour = rainStart(c), endHour = rainEnd(c), threshold = rainThreshold(c),
+        notifyNone = rainNone(c), soonLeadHours = rainSoonLead(c),
+    )
+    // Geçici durum.
+    fun rainCache(c: Context): String? = p(c).getString("rainCache", null)
+    fun rainCacheAt(c: Context): Long = p(c).getLong("rainCacheAt", 0L)
+    fun setRainCache(c: Context, json: String, at: Long) = p(c).edit().putString("rainCache", json).putLong("rainCacheAt", at).apply()
+    fun rainSoonKey(c: Context): String? = p(c).getString("rainSoonKey", null)
+    fun setRainSoonKey(c: Context, key: String) = p(c).edit().putString("rainSoonKey", key).apply()
+    fun rainLastAt(c: Context): Long = p(c).getLong("rainLastAt", 0L)
+    fun rainLastResult(c: Context): String = p(c).getString("rainLastResult", "") ?: ""
+    fun setRainLast(c: Context, at: Long, result: String) = p(c).edit().putLong("rainLastAt", at).putString("rainLastResult", result).apply()
+
     /** Kadran klasörü (ACTION_OPEN_DOCUMENT_TREE adresi). Cihaza özel; yedeğe girmez (BackupPolicy). */
     fun faceFolderUri(c: Context): String? = p(c).getString("faceFolderUri", null)?.takeIf { it.isNotEmpty() }
     fun setFaceFolderUri(c: Context, uri: String?) {

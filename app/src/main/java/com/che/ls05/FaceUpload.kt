@@ -120,7 +120,9 @@ class FaceUpload(private val ble: Ls05Ble, private val onEnd: () -> Unit) {
             }
             FaceTransfer.Step.Done -> {
                 val sec = (System.currentTimeMillis() - startedAt) / 1000
-                report(Phase.DONE, 100, "Kadran yüklendi ($sec sn). Saatte görünüyor mu kontrol et.")
+                // Kalıcı yazı yok: galeri altında satır kalmaz, kısa bir mesaj gösterilir.
+                report(Phase.DONE, 100, "")
+                WatchHub.notice("Kadran saatte")
                 WatchHub.log("Kadran yükleme TAMAM ($sec sn, ${t.total} paket).")
                 end()
             }

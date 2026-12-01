@@ -23,4 +23,6 @@
     <color name="sleep_awake">#F59E0B</color>
     <color name="switch_off_track">#2A3632</color>
     <color name="switch_off_thumb">#9AA5A1</color>
+    <color name="snack_bg">#2A3632</color>
+    <color name="snack_text">#F2F5F4</color>
 </resources>

@@ -35,7 +35,7 @@ data class BackupSummary(
 
     /** Tek satırlık kısa özet. */
     fun short(): String =
-        "${watchNames.size} saat, $notifyRules kural, $reminders hatırlatıcı, ${ls05Faces + band8Faces} kadran" +
+        "${watchNames.size} saat, $notifyRules kural, $reminders hatırlatıcı, ${ls05Faces + band8Faces} kadran (tüm saatler)" +
             if (includesKeys) ", anahtarlar dahil" else ""
 
     companion object {

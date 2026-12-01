@@ -4,6 +4,38 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha8 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi (CI), cihazda doğrulanmadı. Yığın: PR #49 (alpha7) üstüne kuruldu.
+
+- Yağmur uyarısı (Saat > Hava durumu): akşam, yarın yağmur olacaksa telefona ve saate bildirim. Varsayılan saatler 20:00 ve 21:00; en çok 4 saat, "+ Saat ekle" ile eklenir, dokununca (onayla) silinir.
+- Yarın için saat aralığı (varsayılan 07:00-21:00) ve eşik (%40, %50, %60, %70; varsayılan %50). Yağmurlu saat: olasılık eşikte ya da üstünde, 0,3 mm ve üstü yağış, ya da yağmur/sağanak/gök gürültüsü kodu. Art arda saatler aralık olur, en çok 2 aralık yazılır ("Yarın yağmur: 08:00-11:00 ve 17:00-19:00 …, %80"); gök gürültüsünde "Yarın yağmur ve fırtına".
+- "Yağmur yoksa da bildir" (varsayılan kapalı): "Yarın yağmur beklenmiyor". Kapalıyken yağmur yoksa bildirim gelmez.
+- "Yağmur yaklaşınca uyar" (varsayılan kapalı, 1/2/3 saat): 07:00-22:00 arası saat başı bakılır; aynı yağmur bloğu için günde bir kez "Yağmur 15:00 civarı, %70".
+- "Şimdi dene": yarın kontrolünü hemen yapar, sonucu "Deneme:" önekiyle telefona ve saate gönderir. Son kontrolün saati ve sonucu ayarda görünür.
+- Bildirim "Yağmur uyarısı" kanalında (varsayılan önem) gelir; saat hazırsa aynı metin "Yağmur" başlığıyla saate de gider, değilse yalnızca telefona.
+- Alarmlar: tam zamanlı alarm izni varsa tam zamanlı, yoksa 10 dk'lık pencere (ayarda "±10 dk" notu). Telefon açılışı, güncelleme, saat/saat dilimi değişimi ve ayar değişiminde yeniden kurulur. Her kontrolde taze veri alınır; ağ yoksa 12 saatten genç son veri kullanılır ("(son veri 20:00)"), yoksa bildirim gönderilmez. Yeni izin yok, konum yok, arka plan servisi yok.
+- Hava durumu kutusu artık Band 8'de de görünür (şehir seçimi ve yağmur uyarısı için); "saate gönder" anahtarı yalnızca hava desteği olan saatte.
+- Yağmur ayarları yedeğe girer; son kontrol, önbellek ve gönderim kaydı girmez.
+
+## v0.17.0-alpha7 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi, cihazda doğrulanmadı. Cihazda doğrulananlar: kadran klasörü (Klasör seç, tarama, Yenile) ve yedekte kadranlar (kullanıcı 30 Kas 2026'da bildirdi).
+
+- Kadran klasörü: Band 8 olmayan .bin dosyaları artık sessizce atlanmıyor. LS05 ham kadranıysa galeriye eklenir (aynı içerik atlanır); tanınmayan .bin ve tasarım olmayan .zip "tanınmadı/hatalı" sayılır.
+- "HSWTv1.0" imzalı LS05 kadranları: başlık, galeriye eklenirken ("Dosyadan ekle" ve klasör) galeri biçimine çevrilir (yeni kadran kimliği, veri boyu; CRC aynı). Saatte yükleme denenmedi.
+- Klasör kartı özeti: "15 kadran · bugün 11:41"; yeni varsa " · X yeni", sorun varsa " · X tanınmadı/hatalı".
+- Kadran detayı alttan açılan panel: büyük önizleme, ad, "Saatte" kapsülü, "Saate yükle" (yüklenirken düğmenin içi yüzdeyle dolar), kırmızı "Sil". Boyut ve öğe sayısı yazısı kalktı.
+- Yükleme başarısında galeri altında kalıcı yazı yok; kısa "Kadran saatte" mesajı çıkar (Band 8: "Kadran bantta"). Hata yazıları ekranda kalır.
+- Galeri: etkin olmayan kartlarda çerçeve yok, önizleme halkası ince, basınca kart hafifçe küçülür.
+- Klasör kartı: klasör seçilince üstteki "Klasör seç" gizlenir; "Kaldır" nötr renkte ve en sonda.
+- Bölüm kapsülleri kenarda solar ve seçilen kapsül görünür alana kaydırılır.
+- Saat ayarları: Rahatsız etme altında "Henüz saate gönderilmedi" kapalıyken görünmez; "Saati bul" açıklaması "30 sn titrer."; tüm satırlarda ikon.
+- Ayarlar: altbilgi "Finn's Watch 0.17.0-alpha7"; dokununca tam yapı satırı ve "Kopyala". Saatlerim kartında saatin resmi (LS05'te saattaki kadranın önizlemesi); kullanıcı kimliği satırı oku açılan saat ayrıntı paneline taşındı (Göster onay ister, Kopyala panoyu 30 sn sonra temizler; davranış aynı).
+- Yedek özeti "24 kadran (tüm saatler)" diye etiketlenir; galeri başlığı etkin LS05 galerisini sayar.
+- Diyalog düğmeleri büyük harfe çevrilmez ("Sil" artık "SIL" değil); "Sil" düğmeleri kırmızı.
+- Hareket: sayfa ve bölüm geçişinde 160 ms belirme, açılır bölümlerde 180 ms yükseklik animasyonu, düğmelerde basma ölçeği. Sistemde animasyonlar kapalıysa hiçbiri çalışmaz.
+
 ## v0.17.0-alpha6 | Geliştirme (cihazda doğrulanmadı)
 
 Derlendi, cihazda doğrulanmadı.
