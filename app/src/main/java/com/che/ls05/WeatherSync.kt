@@ -31,7 +31,7 @@ object WeatherSync {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var fetching = false
 
-    private fun get(url: String): String {
+    internal fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = TIMEOUT_MS
         c.readTimeout = TIMEOUT_MS
@@ -161,6 +161,8 @@ object WeatherSync {
         if (!Prefs.weatherEnabled(c)) return "Kapalı"
         if (Prefs.weatherLat(c) == null) return "Şehir seçilmedi"
         val f = cached(c) ?: return "${Prefs.weatherCityName(c)} · henüz alınmadı"
-        return "${Prefs.weatherCityName(c)} · ${f.current}° ${WeatherCodes.label(f.todayCode)} · ${Fmt.dayMs(f.fetchedAt)}"
+        val t = Fmt.local(f.fetchedAt)
+        val at = if (t.toLocalDate() == java.time.LocalDate.now()) Fmt.hm(t.hour, t.minute) else Fmt.dayMs(f.fetchedAt)
+        return "${Prefs.weatherCityName(c)} · Şu an: ${f.current}° ${WeatherCodes.label(f.todayCode)} · $at"
     }
 }

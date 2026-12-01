@@ -1,5 +1,9 @@
 package com.che.ls05
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,6 +13,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
@@ -16,7 +23,9 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.CompoundButton
@@ -88,16 +97,24 @@ class Collapsible(
     /** Kullanıcı başlığa dokununca çağrılır. */
     var onToggle: ((Boolean) -> Unit)? = null
 
+    private var anim: ValueAnimator? = null
+
     init {
         header.setOnClickListener {
-            setOpen(!open)
+            toggleAnimated(!open)
             onToggle?.invoke(open)
         }
     }
 
     fun setOpen(value: Boolean) {
+        anim?.cancel()
         open = value
         content.visibility = if (value) View.VISIBLE else View.GONE
+        content.layoutParams?.height = ViewGroup.LayoutParams.WRAP_CONTENT
+        paintState(value)
+    }
+
+    private fun paintState(value: Boolean) {
         chevron?.rotation = if (value) 90f else 0f
         // TalkBack durumu söylesin: API 30+ durum açıklaması (başlık ve alt metin okunmaya devam eder).
         val state = if (value) "Açık" else "Kapalı"
@@ -106,6 +123,45 @@ class Collapsible(
         } else {
             header.contentDescription = "${title.text}, $state"
         }
+    }
+
+    /** Kullanıcı dokununca: içerik yüksekliği 180 ms'de açılır ya da kapanır. Animasyonlar kapalıysa anında. */
+    private fun toggleAnimated(value: Boolean) {
+        val parent = content.parent as? View
+        val width = if (parent == null) 0 else parent.width - parent.paddingLeft - parent.paddingRight
+        if (!Motion.enabled(content.context) || width <= 0) {
+            setOpen(value)
+            return
+        }
+        anim?.cancel()
+        open = value
+        paintState(value)
+        val lp = content.layoutParams
+        content.visibility = View.VISIBLE
+        content.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val full = content.measuredHeight
+        val from = if (value) 0 else content.height.coerceAtMost(full)
+        val to = if (value) full else 0
+        val a = ValueAnimator.ofInt(from, to)
+        a.duration = 180L
+        a.addUpdateListener {
+            lp.height = it.animatedValue as Int
+            content.layoutParams = lp
+        }
+        a.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                if (anim !== animation) return
+                anim = null
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                content.layoutParams = lp
+                content.visibility = if (open) View.VISIBLE else View.GONE
+            }
+        })
+        anim = a
+        a.start()
     }
 }
 
@@ -293,7 +349,8 @@ class Ui(val c: Context) {
         v.imageTintList = ColorStateList.valueOf(color(colorId))
     }
 
-    private fun addLeading(row: LinearLayout, v: View, sizeDp: Int, gapDp: Int) {
+    /** Satırın başına kare ikon ya da görünüm ekler. */
+    fun addLeading(row: LinearLayout, v: View, sizeDp: Int, gapDp: Int) {
         val lp = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
         lp.rightMargin = dp(gapDp)
         row.addView(v, lp)
@@ -643,7 +700,24 @@ class Ui(val c: Context) {
         val fill = if (bgId == 0) android.graphics.Color.TRANSPARENT else color(bgId)
         b.background = ripple(round(fill, 14, if (outline) color(R.color.border) else null), round(android.graphics.Color.WHITE, 14))
         b.setOnClickListener { onClick() }
+        pressScale(b)
         return b
+    }
+
+    /**
+     * Basılı tutarken 0.97'ye küçülür, bırakınca 100 ms'de döner. Sistemde animasyonlar kapalıysa ([Motion]) hiçbir şey yapmaz.
+     * Dokunma olayını tüketmez; tıklama normal çalışır.
+     */
+    fun pressScale(v: View, to: Float = 0.97f) {
+        v.setOnTouchListener { view, e ->
+            if (Motion.enabled(c)) {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> view.animate().scaleX(to).scaleY(to).setDuration(100L).start()
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.animate().scaleX(1f).scaleY(1f).setDuration(100L).start()
+                }
+            }
+            false
+        }
     }
 
     /** Birincil (tonal): yeşil saydam zemin, yeşil yazı. */
@@ -855,6 +929,87 @@ class Ui(val c: Context) {
             add(card, r)
         }
         return card
+    }
+}
+
+/**
+ * Hareket kuralı: sistemde "animasyonları kaldır" açıksa (ANIMATOR_DURATION_SCALE == 0) uygulama hiçbir şeyi canlandırmaz.
+ * Hareketler kısa ve ölçülü kalır (100-250 ms).
+ */
+object Motion {
+    fun enabled(c: Context): Boolean = try {
+        Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+    } catch (_: Exception) {
+        true
+    }
+
+    /** [v]'yi 160 ms'de görünür yapar (sayfa ve bölüm geçişi). Animasyonlar kapalıysa anında. */
+    fun fadeIn(v: View) {
+        v.animate().cancel()
+        if (!enabled(v.context)) {
+            v.alpha = 1f
+            return
+        }
+        v.alpha = 0f
+        v.animate().alpha(1f).setDuration(160L).start()
+    }
+}
+
+/**
+ * Alt ortada kısa süren tek satırlık mesaj (koyu yuvarlak kapsül). 200 ms kayarak ve solarak girer, ~3 sn sonra kendiliğinden gider.
+ * Kalıcı bir yazı bırakmaz; yalnızca "oldu" bilgisi içindir. Hata metinleri bunun yerine ekranda kalır.
+ */
+class Snack(private val act: Activity, private val ui: Ui) {
+    private val handler = Handler(Looper.getMainLooper())
+    private var current: TextView? = null
+    private val autoHide = Runnable { hide(current) }
+
+    fun show(text: String) {
+        val host = act.findViewById<ViewGroup>(android.R.id.content) ?: return
+        handler.removeCallbacks(autoHide)
+        current?.let { host.removeView(it) }
+        val t = ui.text(text, 14f, R.color.snack_text, bold = true)
+        t.maxLines = 1
+        t.ellipsize = TextUtils.TruncateAt.END
+        t.gravity = Gravity.CENTER
+        t.background = ui.round(ui.color(R.color.snack_bg), 24)
+        t.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(12))
+        t.elevation = ui.dp(6).toFloat()
+        t.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        val lp = FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lp.leftMargin = ui.dp(24)
+        lp.rightMargin = ui.dp(24)
+        lp.bottomMargin = ui.dp(88) + bottomInset(host)
+        host.addView(t, lp)
+        current = t
+        if (Motion.enabled(act)) {
+            t.alpha = 0f
+            t.translationY = ui.dp(24).toFloat()
+            t.animate().alpha(1f).translationY(0f).setDuration(200L).start()
+        }
+        handler.postDelayed(autoHide, 3_000L)
+    }
+
+    private fun hide(v: TextView?) {
+        if (v == null) return
+        val host = v.parent as? ViewGroup ?: return
+        if (current === v) current = null
+        if (Motion.enabled(act)) {
+            v.animate().alpha(0f).translationY(ui.dp(24).toFloat()).setDuration(200L).withEndAction { host.removeView(v) }.start()
+        } else {
+            host.removeView(v)
+        }
+    }
+
+    private fun bottomInset(host: View): Int {
+        val w = host.rootWindowInsets ?: return 0
+        return if (Build.VERSION.SDK_INT >= 30) {
+            w.getInsets(android.view.WindowInsets.Type.systemBars()).bottom
+        } else {
+            @Suppress("DEPRECATION")
+            w.systemWindowInsetBottom
+        }
     }
 }
 

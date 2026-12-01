@@ -26,6 +26,7 @@ class Band8IdleCard(private val act: MainActivity) {
         ui.add(view, ui.divider(), height = ui.dp(1))
         val row = ui.horizontal()
         row.minimumHeight = ui.dp(56)
+        ui.icon(R.drawable.ic_clock, R.color.text2)?.let { ui.addLeading(row, it, 24, 16) }
         val texts = ui.vertical()
         ui.add(texts, ui.text("Hareketsizlik uyarısı (deneysel)", 15f))
         ui.add(texts, state, topDp = 2)

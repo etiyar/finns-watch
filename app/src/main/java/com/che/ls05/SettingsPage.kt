@@ -91,8 +91,14 @@ class SettingsPage(act: MainActivity) : Page(act, "Ayarlar") {
         ui.add(body, ui.group(links), topDp = 8)
 
         // Hakkında
-        val footer = ui.text(BuildIdentity.label, 12f, R.color.text2)
+        // Altbilgi yalnızca sürümü gösterir; dokununca tam yapı satırı küçük pencerede açılır ("Kopyala" ile alınır).
+        val footer = ui.text(BuildIdentity.short, 12f, R.color.text2)
         footer.setGravity(Gravity.CENTER)
+        footer.minHeight = ui.dp(44)
+        footer.isClickable = true
+        footer.isFocusable = true
+        footer.background = ui.pressable(12)
+        footer.setOnClickListener { showBuildInfo() }
         ui.add(body, footer, topDp = 20)
     }
 
@@ -107,6 +113,27 @@ class SettingsPage(act: MainActivity) : Page(act, "Ayarlar") {
 
     /** Konum izni penceresi kapandı (Saat > Saat ayarları > Son görülen yer). */
     fun onLocationPermission(granted: Boolean) = act.watch.onLocationPermission(granted)
+
+    /** Tam yapı satırı (sürüm, build, run, commit, dal) ve "Kopyala". Gizli bir değer içermez. */
+    private fun showBuildInfo() {
+        val box = ui.dialogBox()
+        val line = ui.mono()
+        line.text = BuildIdentity.label
+        line.textSize = 12f
+        ui.add(box, line, topDp = 8)
+        val d = AlertDialog.Builder(act)
+            .setTitle("Yapı bilgisi")
+            .setView(box)
+            .setPositiveButton("Kopyala") { _, _ ->
+                val cm = act.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Yapı bilgisi", BuildIdentity.label))
+                act.toast("Kopyalandı.")
+            }
+            .setNegativeButton("Kapat", null)
+            .create()
+        act.track(d)
+        d.show()
+    }
 
     private fun showSaa() {
         saaCard.refresh()

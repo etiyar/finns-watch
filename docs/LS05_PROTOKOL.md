@@ -112,3 +112,9 @@ Saatteki kadran (`1a 01`):
 - Yeni türler (topluluk kadranlarında çalışıyor): 7 sabit iki nokta (1 kare), 12 ay adı (12 kare, OCA…ARA yazılabilir), 18 yanıp sönen iki nokta (2 kare: açık/kapalı), 22 derece işareti, 34 yüzde işareti.
 - Nane yeşili (#7FE3C3) saatte mavimsi görünüyor; saat kadranlarında daha yeşil ton gerekli.
 
+
+### 30 Kasım: dönen büyük resim sınırı (halka denemeleri)
+- İbre öğesi her zaman 240x240 kare olarak saklanır; kuyruk baytları (b0 boy, b1 uç-merkez, b2 genişlik) saatin döndürdüğü şeridi seçer. Resmi analog kadranda doğrulandı (akrep 6 geniş, uç y=60).
+- Denemeler: 84 px disk her açıda tam. 126 ve 130 px disk ile 240x100 şerit: bazı açılarda alt kısım kesik, eğik açılarda daha çok. Kesik hep alttan.
+- Yorum (güçlü tahmin): saat döndürülmüş şeridin sınır kutusunu yukarıdan aşağı yaklaşık 16384 piksellik (32 KB) bir arabelleğe çiziyor; taşan alt satırlar çizilmiyor. En kötü açı 45 derece: kare şeritte kenar en çok ~90 px.
+- Sonuç: tam ekran dönen halka yapılamaz. Dönen disk 90 px'i geçmemeli; uzun ibreler ince tutulmalı.

@@ -24,6 +24,7 @@ object BackupPolicy {
     private val RUNTIME_EXACT = setOf(
         "serviceEnabled", "repeatState", "weatherCache", "weatherAt", "weatherSentAt", "lostSnoozeUntil",
         "calendarScheduled", "calendarSent", "scheduledCustom", "band8NavPrevFace",
+        "rainCache", "rainCacheAt", "rainSoonKey", "rainLastAt", "rainLastResult",
         // Kadran klasörü cihaza özeldir (kalıcı izin bu telefonda verildi): yedeğe girmez, geri yüklemede korunur.
         "faceFolderUri", "faceFolderSummary", "faceFolderAt",
     )

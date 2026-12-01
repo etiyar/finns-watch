@@ -141,7 +141,10 @@ class TbwfRulesTest {
             if (FaceFolder.isNew(FaceFolder.sha256(data.toByteArray()), known)) t.added++ else t.skipped++
         }
         t.failed = 1
-        assertEquals("2 eklendi, 2 atlandı, 1 hata", t.summary())
+        assertEquals("4 kadran · 2 yeni · 1 tanınmadı/hatalı", t.summary())
+        assertEquals("15 kadran", FaceFolder.Tally(added = 0, skipped = 15, failed = 0).summary())
+        assertEquals("3 kadran · 3 yeni", FaceFolder.Tally(added = 3).summary())
+        assertEquals("0 kadran · 1 tanınmadı/hatalı", FaceFolder.Tally(failed = 1).summary())
         assertEquals(64, FaceFolder.sha256(ByteArray(0)).length)
         assertEquals("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", FaceFolder.sha256(ByteArray(0)))
     }

@@ -42,6 +42,9 @@ object WatchHub {
 
         /** Kadran yükleme durumu ya da ilerlemesi değişti. */
         fun onFaceChanged() {}
+
+        /** Kısa süren bilgi mesajı (alt ortada kapsül). Kalıcı yazı değildir. */
+        fun onNotice(text: String) {}
         fun onBandKeyRequired() {}
     }
 
@@ -149,6 +152,9 @@ object WatchHub {
     var faceId = ""
     val faceBusy: Boolean
         get() = facePhase != FaceUpload.Phase.IDLE && facePhase != FaceUpload.Phase.DONE && facePhase != FaceUpload.Phase.FAILED
+
+    /** Kısa bilgi mesajı gösterir (ör. "Kadran saatte"). */
+    fun notice(text: String) = onMain { observers.toList().forEach { it.onNotice(text) } }
 
     fun setFace(p: FaceUpload.Phase, percent: Int, text: String) = onMain {
         facePhase = p

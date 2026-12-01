@@ -13,7 +13,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /**
- * Kadran klasörü: kullanıcının seçtiği klasördeki .tbwf, .tbwf.zip ve Band 8 .bin dosyaları galeriye eklenir.
+ * Kadran klasörü: kullanıcının seçtiği klasördeki .tbwf, .tbwf.zip ve Band 8 ve LS05 ham .bin dosyaları galeriye eklenir.
  * Tarama yalnızca Kadranlar sekmesi açılınca ve "Yenile" ile yapılır; arka planda izleme yok.
  * Galeri kendi kopyasını tutar: klasörden silinen dosya galeriden silinmez. Aynı içerik (SHA-256) bir kez eklenir.
  * Klasör adresi cihaza özeldir ve yedeğe girmez. Loga yalnızca sayılar yazılır.
@@ -134,6 +134,7 @@ object FaceFolderStore {
     private fun scanFiles(c: Context, tree: Uri, tally: FaceFolder.Tally) {
         val knownLs = FaceLibrary.tbwfHashes(c)
         val knownB8 = Band8FaceStore.hashes(c)
+        val knownFaces = FaceLibrary.faceHashes(c)
         for (ch in children(c, tree).sortedBy { it.name.lowercase() }) {
             if (ch.dir) continue
             val kind = FaceFolder.candidateKind(ch.name) ?: continue
@@ -160,10 +161,23 @@ object FaceFolderStore {
                     tally.failed++
                 }
             } else if (kind == FaceFolder.Kind.BIN) {
-                val ok = B8FaceFile.parse(bytes) as? B8FaceFile.Result.Ok ?: continue // başka tür .bin: yok sayılır
-                // Aynı kimlikli farklı içerik: galerideki kopya ezilmez.
-                if (!FaceFolder.isNew(hash, knownB8) || Band8FaceStore.has(c, ok.id)) { tally.skipped++; continue }
-                if (Band8FaceStore.save(c, bytes) != null) tally.added++ else tally.failed++
+                // .bin iki türdür: Band 8 kadranı ya da LS05 ham kadranı. İkisi de değilse sayılır (sessizce atlanmaz).
+                when (FaceFolder.classifyBin(bytes)) {
+                    FaceFolder.BinKind.BAND8 -> {
+                        val ok = B8FaceFile.parse(bytes) as B8FaceFile.Result.Ok
+                        // Aynı kimlikli farklı içerik: galerideki kopya ezilmez.
+                        if (!FaceFolder.isNew(hash, knownB8) || Band8FaceStore.has(c, ok.id)) { tally.skipped++; continue }
+                        if (Band8FaceStore.save(c, bytes) != null) tally.added++ else tally.failed++
+                    }
+                    FaceFolder.BinKind.LS05 -> {
+                        // Aynı içerik (başlık hariç) galerideyse atlanır; HSWT başlığı saklanırken düzeltilir.
+                        if (!FaceFolder.isNew(FaceFolder.faceHash(bytes), knownFaces)) { tally.skipped++; continue }
+                        if (FaceLibrary.addBin(c, bytes, title).isSuccess) tally.added++ else tally.failed++
+                    }
+                    FaceFolder.BinKind.UNKNOWN -> tally.failed++
+                }
+            } else {
+                tally.failed++ // tasarım olmayan .zip
             }
         }
     }

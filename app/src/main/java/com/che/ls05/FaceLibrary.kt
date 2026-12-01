@@ -114,11 +114,32 @@ object FaceLibrary {
         if (t.exists()) e.name to t.readBytes() else null
     }
 
-    private fun addBin(c: Context, bytes: ByteArray, name: String): Result<Added> {
+    /**
+     * Ham LS05 kadranı (.bin): doğrular, aynı içerik varsa var olanı döndürür, yoksa kopyalar.
+     * "HSWT" imzalı dosyanın başlığı saklanmadan önce galeri biçimine çevrilir (yeni kadran kimliğiyle).
+     * Arka planda çağrılmalı.
+     */
+    fun addBin(c: Context, bytes: ByteArray, name: String): Result<Added> {
         FaceFile.parse(bytes).exceptionOrNull()?.let { return Result.failure(it) }
-        list(c).firstOrNull { it.file.length() == bytes.size.toLong() && it.file.readBytes().contentEquals(bytes) }
-            ?.let { return Result.success(Added(it, emptyList(), false)) }
-        return Result.success(Added(store(c, bytes, null, cleanName(name)), emptyList(), false))
+        val h = FaceFolder.faceHash(bytes)
+        list(c).firstOrNull { faceHashOf(it.file) == h }?.let { return Result.success(Added(it, emptyList(), false)) }
+        val stored = if (FaceFile.isHswt(bytes)) FaceFile.normalizeHeader(bytes, freeFaceId(c)) else bytes
+        return Result.success(Added(store(c, stored, null, cleanName(name)), emptyList(), false))
+    }
+
+    private val faceHashCache = HashMap<String, Triple<Long, Long, String>>()
+
+    private fun faceHashOf(f: File): String {
+        val cached = faceHashCache[f.name]
+        if (cached != null && cached.first == f.length() && cached.second == f.lastModified()) return cached.third
+        return FaceFolder.faceHash(f.readBytes()).also { faceHashCache[f.name] = Triple(f.length(), f.lastModified(), it) }
+    }
+
+    /** Galerideki ham ve derlenmiş kadranların (.face) içerik özetleri; klasör taramasında yinelemeyi önler. */
+    fun faceHashes(c: Context): MutableSet<String> {
+        val out = HashSet<String>()
+        for (f in dir(c).listFiles { x -> x.name.endsWith(".face") }.orEmpty()) out += faceHashOf(f)
+        return out
     }
 
     fun addTbwf(c: Context, zip: ByteArray, name: String): Result<Added> {
