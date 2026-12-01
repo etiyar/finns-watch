@@ -2,6 +2,7 @@ package com.che.ls05
 
 import android.app.AlertDialog
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -34,16 +35,41 @@ class WatchesCard(private val act: MainActivity) {
         ui.add(view, hint, topDp = 8)
     }
 
-    /** Saatin küçük simgesi: Band 8 dikdörtgen, LS05 yuvarlak (siyah ekran, ince kasa). */
-    private fun watchIcon(type: WatchType): View {
-        val v = View(act)
-        val d = ui.round(ui.color(R.color.face_bg), if (type == WatchType.BAND8) 11 else 20)
-        d.setStroke(ui.dp(2), ui.color(R.color.face_case))
+    /**
+     * Saatin küçük resmi. Etkin LS05'te saatteki kadranın galeri önizlemesi (biliniyorsa); yoksa ince saat ikonu
+     * (Band 8 dikdörtgen, LS05 yuvarlak çerçeve içinde). Boş siyah daire gösterilmez.
+     */
+    private fun avatar(w: WatchRecord, active: Boolean): View {
+        if (w.type == WatchType.LS05 && active) {
+            val id = Prefs.currentFace(act)
+            val bmp = if (id.isEmpty()) null else FaceLibrary.get(act, id)?.let { FaceLibrary.preview(it) }
+            if (bmp != null) {
+                val th = FaceThumbView(act)
+                th.compact = true
+                th.set(bmp, false)
+                th.layoutParams = LinearLayout.LayoutParams(ui.dp(40), ui.dp(40))
+                th.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                return th
+            }
+        }
+        val band = w.type == WatchType.BAND8
+        val v = android.widget.FrameLayout(act)
+        val d = ui.round(ui.color(R.color.raised), if (band) 11 else 20, ui.color(R.color.border))
         v.background = d
-        v.layoutParams = if (type == WatchType.BAND8) LinearLayout.LayoutParams(ui.dp(22), ui.dp(52))
-        else LinearLayout.LayoutParams(ui.dp(40), ui.dp(40))
+        ui.icon(R.drawable.ic_watch, R.color.text2)?.let {
+            v.addView(it, android.widget.FrameLayout.LayoutParams(ui.dp(if (band) 16 else 22), ui.dp(if (band) 16 else 22), Gravity.CENTER))
+        }
+        v.layoutParams = if (band) LinearLayout.LayoutParams(ui.dp(22), ui.dp(52)) else LinearLayout.LayoutParams(ui.dp(40), ui.dp(40))
         v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         return v
+    }
+
+    /** Durum satırı: yazı ve rengi (kart ve ayrıntı paneli ortak). */
+    private fun subText(w: WatchRecord, active: Boolean): Pair<String, Int> = when {
+        needsSetup(w) -> "Kurulum gerekli" to R.color.warning
+        active && WatchHub.ready -> (listOfNotNull("Etkin", "Bağlı", WatchHub.battery?.let { "%$it" }).joinToString(" · ")) to R.color.accent_text
+        active -> "Etkin · ${WatchManager.state.label}" to R.color.text2
+        else -> "Kayıtlı · ${w.type.label}" to R.color.text2
     }
 
     private fun addRow(content: View, first: Boolean) {
@@ -57,7 +83,8 @@ class WatchesCard(private val act: MainActivity) {
         val l = WatchRegistry.list(act)
         // Liste yalnızca görünen bilgi değişince yeniden kurulur; açık kimlik satırı durum güncellemesiyle kapanmasın.
         val key = listOf(l.watches.joinToString { "${it.id}:${it.name}:${needsSetup(it)}" }, l.activeId, WatchHub.ready,
-            WatchHub.battery, WatchManager.state, WatchRegistry.needsRecovery(act), WatchHub.bandForeignRecent()).toString()
+            WatchHub.battery, WatchManager.state, WatchRegistry.needsRecovery(act), WatchHub.bandForeignRecent(),
+            Prefs.currentFace(act)).toString()
         if (key == lastKey) return
         lastKey = key
         list.removeAllViews()
@@ -73,18 +100,13 @@ class WatchesCard(private val act: MainActivity) {
             r.minimumHeight = ui.dp(72)
             r.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14))
             val iconBox = android.widget.FrameLayout(act)
-            iconBox.addView(watchIcon(w.type).also {
+            iconBox.addView(avatar(w, active).also {
                 (it.layoutParams as LinearLayout.LayoutParams).let { lp -> it.layoutParams = android.widget.FrameLayout.LayoutParams(lp.width, lp.height, android.view.Gravity.CENTER) }
             })
             ui.add(r, iconBox, width = ui.dp(40), height = Ui.WRAP)
             val texts = ui.vertical()
             ui.add(texts, ui.text(w.name, 15f, R.color.text, bold = true))
-            val (sub, subColor) = when {
-                needsSetup(w) -> "Kurulum gerekli" to R.color.warning
-                active && WatchHub.ready -> (listOfNotNull("Etkin", "Bağlı", WatchHub.battery?.let { "%$it" }).joinToString(" · ")) to R.color.accent_text
-                active -> "Etkin · ${WatchManager.state.label}" to R.color.text2
-                else -> "Kayıtlı · ${w.type.label}" to R.color.text2
-            }
+            val (sub, subColor) = subText(w, active)
             ui.add(texts, ui.text(sub, 12f, subColor, bold = active), topDp = 3)
             ui.add(r, texts, width = 0, weight = 1f, leftDp = 12)
             if (!active && !needsSetup(w)) {
@@ -96,12 +118,7 @@ class WatchesCard(private val act: MainActivity) {
             r.isClickable = true
             r.setOnClickListener { actions(w) }
             ui.add(box, r)
-            // Kimlik satırı: anahtar ya da kullanıcı kimliği, maskeli (CredentialRow).
-            if (!needsSetup(w) || w.type == WatchType.LS05) {
-                val cred = CredentialRow.build(act, ui, w)
-                cred.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(14))
-                ui.add(box, cred)
-            }
+            // Kimlik satırı (anahtar ya da kullanıcı kimliği) ayrıntı panelindedir: ok'a dokununca açılır.
             addRow(box, first)
             first = false
         }
@@ -139,35 +156,61 @@ class WatchesCard(private val act: MainActivity) {
         }
     }
 
+    /**
+     * Saat ayrıntı paneli (ok'a dokununca): resim, ad, durum, kimlik satırı (maskeli; "Göster" onay ister,
+     * "Kopyala" panoyu 30 sn sonra temizler) ve işlemler.
+     */
     private fun actions(w: WatchRecord) {
         val l = WatchRegistry.list(act)
         val active = w.id == l.activeId
-        val labels = ArrayList<String>()
-        val doers = ArrayList<() -> Unit>()
+        val sheet = Sheet(act)
+        val box = sheet.content
+
+        val head = ui.horizontal()
+        val iconBox = android.widget.FrameLayout(act)
+        iconBox.addView(avatar(w, active).also {
+            (it.layoutParams as LinearLayout.LayoutParams).let { lp -> it.layoutParams = android.widget.FrameLayout.LayoutParams(lp.width, lp.height, Gravity.CENTER) }
+        })
+        ui.add(head, iconBox, width = ui.dp(52), height = Ui.WRAP)
+        val texts = ui.vertical()
+        ui.add(texts, ui.text(w.name, 18f, R.color.text, bold = true))
+        val (sub, subColor) = subText(w, active)
+        ui.add(texts, ui.text(sub, 13f, subColor, bold = active), topDp = 2)
+        ui.add(head, texts, width = 0, weight = 1f, leftDp = 8)
+        ui.add(box, head)
+
+        // Kimlik satırı: anahtar ya da kullanıcı kimliği, maskeli (CredentialRow).
+        if (!needsSetup(w) || w.type == WatchType.LS05) {
+            ui.add(box, ui.divider(), topDp = 12, height = ui.dp(1))
+            ui.add(box, CredentialRow.build(act, ui, w), topDp = 10)
+        }
+        ui.add(box, ui.divider(), topDp = 10, height = ui.dp(1))
+
+        fun item(label: String, danger: Boolean = false, doer: () -> Unit) {
+            val r = ui.horizontal()
+            r.minimumHeight = ui.dp(52)
+            r.setPadding(0, ui.dp(6), 0, ui.dp(6))
+            ui.add(r, ui.text(label, 15f, if (danger) R.color.danger else R.color.text), width = 0, weight = 1f)
+            r.background = ui.pressable(12)
+            r.isClickable = true
+            r.isFocusable = true
+            r.setOnClickListener {
+                sheet.dismiss()
+                doer()
+            }
+            ui.add(box, r)
+        }
         if (needsSetup(w)) {
-            labels += "Kurulumu aç"
-            doers += { setUp(w) }
+            item("Kurulumu aç") { setUp(w) }
         } else if (!active) {
-            labels += "Bu saati tak (etkin yap)"
-            doers += { switchTo(w) }
+            item("Bu saati tak (etkin yap)") { switchTo(w) }
         }
         if (active && w.type == WatchType.BAND8 && SecretStore.has(act, w.id)) {
-            labels += "Kimlik anahtarını değiştir"
-            doers += { act.showBandKeyEditor() }
+            item("Kimlik anahtarını değiştir") { act.showBandKeyEditor() }
         }
-        labels += "Yeniden adlandır"
-        doers += { rename(w) }
-        if (!active) {
-            labels += "Sil"
-            doers += { confirmRemove(w) }
-        }
-        val d = AlertDialog.Builder(act)
-            .setTitle(w.name)
-            .setItems(labels.toTypedArray()) { _, which -> doers[which]() }
-            .setNegativeButton("Vazgeç", null)
-            .create()
-        act.track(d)
-        d.show()
+        item("Yeniden adlandır") { rename(w) }
+        if (!active) item("Sil", danger = true) { confirmRemove(w) }
+        sheet.show()
     }
 
     fun switchTo(w: WatchRecord) {

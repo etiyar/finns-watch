@@ -55,6 +55,11 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private var folderScanning = false
     private var folderError: String? = null
     private var folderLabel: Pair<String, String>? = null
+    /** Üstteki "Klasör seç" düğmesi; klasör seçilince gizlenir (kartta "Değiştir" var). */
+    private var folderBtn: View? = null
+    private var chipScroll: HorizontalScrollView? = null
+    /** Açık kadran paneli varsa yükleme ve galeri değişince kendini günceller. */
+    private var sheetUpdate: (() -> Unit)? = null
 
     // ---------- Kadranlar ----------
     private val facesBox: LinearLayout = ui.vertical()
@@ -98,7 +103,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val settingsCard: LinearLayout = ui.card(padDp = 16, padVDp = 4)
 
     // Ekran ve profil (LS05)
-    private val profileBox = ui.collapsible("Ekran ve profil", "Ekran süresi, bilek, adım hedefi", null, open = false)
+    private val profileBox = ui.collapsible("Ekran ve profil", "Ekran süresi, bilek, adım hedefi", R.drawable.ic_user, open = false)
     private val screenRow: NavRow = ui.navRow(null, "Ekran açık kalma süresi", null, "") { editScreenTime() }
     private val wristRow: SwitchRow = ui.switchRow("Bileği kaldırınca aç", null, ProfileSetting.DEFAULT.raiseWrist) { on ->
         SettingsStore.setProfileDraft(act, SettingsStore.profileDraft(act).copy(raiseWrist = on))
@@ -169,20 +174,22 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(addBtn, ui.text("Dosyadan ekle", 14f, R.color.on_accent, bold = true), width = Ui.WRAP, leftDp = 6)
         addBtn.setOnClickListener { addFaceFromFile() }
         // "Klasör seç": kadranları klasörden toplu ekler (Dosyadan ekle'nin yanında).
-        val folderBtn = ui.horizontal()
-        folderBtn.gravity = Gravity.CENTER
-        folderBtn.minimumHeight = ui.dp(40)
-        folderBtn.setPadding(ui.dp(14), 0, ui.dp(14), 0)
-        folderBtn.background = ui.ripple(ui.round(ui.color(R.color.accent_bg), 20), null)
-        folderBtn.isClickable = true
-        folderBtn.isFocusable = true
-        folderBtn.contentDescription = "Kadran klasörü seç"
-        ui.add(folderBtn, ui.text("Klasör seç", 14f, R.color.accent_text, bold = true), width = Ui.WRAP)
-        folderBtn.setOnClickListener { pickFaceFolder() }
+        val folderPick = ui.horizontal()
+        folderPick.gravity = Gravity.CENTER
+        folderPick.minimumHeight = ui.dp(40)
+        folderPick.setPadding(ui.dp(14), 0, ui.dp(14), 0)
+        folderPick.background = ui.ripple(ui.round(ui.color(R.color.accent_bg), 20), null)
+        folderPick.isClickable = true
+        folderPick.isFocusable = true
+        folderPick.contentDescription = "Kadran klasörü seç"
+        ui.add(folderPick, ui.text("Klasör seç", 14f, R.color.accent_text, bold = true), width = Ui.WRAP)
+        folderPick.setOnClickListener { pickFaceFolder() }
+        folderBtn = folderPick
+        folderPick.visibility = if (FaceFolderStore.uri(act) == null) View.VISIBLE else View.GONE
         val addBar = ui.horizontal()
         addBar.gravity = Gravity.CENTER_VERTICAL
         ui.add(addBar, addBtn, width = Ui.WRAP)
-        ui.add(addBar, folderBtn, width = Ui.WRAP, leftDp = 8)
+        ui.add(addBar, folderPick, width = Ui.WRAP, leftDp = 8)
         addFace = addBar
         ui.add(body, ui.header("Saat", addBar))
 
@@ -194,7 +201,12 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
             ui.add(chipRow, c, width = Ui.WRAP, leftDp = if (i == 0) 0 else 8)
         }
         val chipScroll = HorizontalScrollView(act)
+        this.chipScroll = chipScroll
         chipScroll.isHorizontalScrollBarEnabled = false
+        // Sığmayan kapsül yarım kesilmesin: kenarlarda solma ve seçilen kapsül görünür alana kaydırılır.
+        chipScroll.isHorizontalFadingEdgeEnabled = true
+        chipScroll.setFadingEdgeLength(ui.dp(32))
+        chipScroll.overScrollMode = View.OVER_SCROLL_NEVER
         chipScroll.clipToPadding = false
         chipScroll.setPadding(ui.dp(16), 0, ui.dp(16), 0)
         chipScroll.addView(chipRow)
@@ -216,6 +228,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(body, ui.section("Saat ayarları"), topDp = 24)
         val dndRow = ui.horizontal()
         dndRow.minimumHeight = ui.dp(56)
+        ui.icon(R.drawable.ic_moon, R.color.text2)?.let { ui.addLeading(dndRow, it, 24, 16) }
         val dndTexts = ui.vertical()
         ui.add(dndTexts, ui.text("Rahatsız etme", 15f))
         val dndMain = ui.text("", 13f, R.color.text2)
@@ -241,6 +254,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
 
         findRow = ui.horizontal()
         findRow.minimumHeight = ui.dp(56)
+        ui.icon(R.drawable.ic_find, R.color.text2)?.let { ui.addLeading(findRow, it, 24, 16) }
         val findTexts = ui.vertical()
         findTitle = ui.text("Saati bul", 15f)
         findSub = ui.caption("")
@@ -305,7 +319,10 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     fun select(i: Int) {
         section = i.coerceIn(0, sections.size - 1)
         chips.forEachIndexed { k, c -> ui.setChip(c, k == section) }
+        chips.getOrNull(section)?.let { c -> chipScroll?.post { chipScroll?.smoothScrollTo(maxOf(0, c.left - ui.dp(32)), 0) } }
+        val before = sections.indexOfFirst { it.visibility == View.VISIBLE }
         sections.forEachIndexed { k, v -> v.visibility = if (k == section) View.VISIBLE else View.GONE }
+        if (initDone && before != section) Motion.fadeIn(sections[section])
         addFace.visibility = if (section == FACES && WatchRegistry.active(act) != null) View.VISIBLE else View.GONE
         when (section) {
             FACES -> { refreshFaces(); if (initDone) autoScan() }
@@ -329,7 +346,8 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         val row = ui.horizontal()
         ui.add(row, ui.textButton("Yenile") { startScan(force = true) }.also { it.setTextColor(ui.color(R.color.accent_text)) }, width = Ui.WRAP)
         ui.add(row, ui.textButton("Değiştir") { pickFaceFolder() }, width = Ui.WRAP, leftDp = 4)
-        ui.add(row, ui.textButton("Kaldır") { removeFaceFolder() }.also { it.setTextColor(ui.color(R.color.danger)) }, width = Ui.WRAP, leftDp = 4)
+        // Kaldır sona ve nötr: kırmızı ve öne çıkan değil; yine de onay penceresi sorar.
+        ui.add(row, ui.textButton("Kaldır") { removeFaceFolder() }, width = Ui.WRAP, leftDp = 4)
         ui.add(card, row, topDp = 6)
         ui.add(folderBox, card)
         folderBox.setPadding(0, 0, 0, ui.dp(12))
@@ -339,6 +357,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private fun refreshFolderBar() {
         val uri = FaceFolderStore.uri(act)
         folderBox.visibility = if (uri == null) View.GONE else View.VISIBLE
+        folderBtn?.visibility = if (uri == null) View.VISIBLE else View.GONE
         if (uri == null) return
         val key = uri.toString()
         val label = folderLabel?.takeIf { it.first == key }?.second
@@ -440,17 +459,21 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         }
         // Derlenemeyen tasarımlar (klasör taramasından) en sonda "Derlenemedi" kartıyla.
         val failed = FaceLibrary.failed(act)
+        // Sayım: etkin LS05 galerisindeki her kayıt (derlenemeyenler dahil). Yedek özeti ise tüm saatlerin derlenmiş
+        // kadranlarını sayar ve "(tüm saatler)" diye etiketlenir; Band 8 galerisi kendi başlığında ayrıca sayılır.
         faceCount.text = "${all.size + failed.size} kadran"
         val shown = if (allFaces) ordered else ordered.take(FACES_SHOWN)
         val shownFailed = if (allFaces) failed else failed.take(maxOf(0, FACES_SHOWN - shown.size))
         val tiles = shown.map { e ->
             val th = FaceThumbView(act)
+            th.compact = true
             th.set(FaceLibrary.preview(e), e.id == current)
             faceThumbs += e.id to th
             val state = FaceCardState.label(e.id == current, uploadPercent(e.id), false, "Saatte")
             FaceGrid.Tile(e.id, e.name, state, e.id == current, th, ui.dp(84), ui.dp(84)) { openFace(e) }
         } + shownFailed.map { f ->
             val th = FaceThumbView(act)
+            th.compact = true
             th.set(null, false)
             FaceGrid.Tile("fail:${f.id}", f.name, FaceCardState.label(false, null, true, "Saatte"), false, th, ui.dp(84), ui.dp(84)) { openFailed(f) }
         }
@@ -494,6 +517,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         faceStatus.text = text
         faceStatus.setTextColor(ui.color(if (WatchHub.facePhase == FaceUpload.Phase.FAILED) R.color.warning else R.color.text2))
         faceStatus.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+        sheetUpdate?.invoke()
     }
 
     // ---------- Alarmlar ----------
@@ -557,11 +581,16 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         dnd.toggle.set(d.enabled)
         dnd.toggle.sw.contentDescription = "Rahatsız etme"
         showStatus(dnd, e)
+        // Eşitleme yazısı yalnızca anlamlıysa: kapalıyken "Henüz saate gönderilmedi" ya da eski onay görünmez.
+        dnd.status.view.visibility = when (e.phase) {
+            SyncPhase.IDLE, SyncPhase.CONFIRMED -> if (d.enabled) View.VISIBLE else View.GONE
+            else -> View.VISIBLE
+        }
         show(findRow, caps.findWatch && active != null)
         findTitle.text = if (band) "Bandı bul" else "Saati bul"
         val finding = WatchHub.ready && WatchHub.service?.finding == true
         findButton.text = if (finding) "Durdur" else "Titret"
-        findSub.text = if (finding) "Titriyor. Durdur'a bas; 30 sn sonra kendiliğinden durdurulur." else "30 sn boyunca titrer. Durdur ile hemen susar."
+        findSub.text = if (finding) "Titriyor. Durdur'a bas; 30 sn sonra kendiliğinden durdurulur." else "30 sn titrer."
         show(band8Idle.view, band)
         if (band) band8Idle.refresh()
         show(profileBox.view, caps.profile && active != null)
@@ -679,56 +708,78 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         return if (all.any { it.id == id }) id else ""
     }
 
+    /**
+     * Kadran paneli (alttan açılır): büyük önizleme, ad, "Saatte" kapsülü, ana düğme ve altta kırmızı "Sil".
+     * Ana düğme: "Saate yükle"; yüklenirken içi yüzdeyle dolar; kadran saatteyse onay işaretli "Saatte".
+     * Boyut ve öğe sayısı gibi teknik yazı yok.
+     */
     private fun openFace(e: FaceLibrary.Entry) {
         val f = FaceLibrary.load(e)
-        val box = ui.vertical()
-        box.gravity = Gravity.CENTER_HORIZONTAL
-        box.setPadding(ui.dp(24), ui.dp(20), ui.dp(24), ui.dp(4))
+        val sheet = Sheet(act)
+        val box = sheet.content
+        val width = act.resources.displayMetrics.widthPixels
+        val size = (width * 0.6f).toInt().coerceAtMost(ui.dp(280))
         val big = FaceThumbView(act)
-        val onWatch = faceOnWatch() == e.id
-        big.set(FaceLibrary.preview(e), onWatch)
-        box.addView(big, LinearLayout.LayoutParams(ui.dp(200), ui.dp(200)))
+        val bigLp = LinearLayout.LayoutParams(size, size)
+        bigLp.topMargin = ui.dp(4)
+        box.addView(big, bigLp)
         val name = ui.text(e.name, 18f, R.color.text, bold = true)
         name.gravity = Gravity.CENTER
+        name.maxLines = 2
         ui.add(box, name, topDp = 14)
-        val info = buildString {
-            append("${e.sizeKb} KB")
-            if (f != null) append(" · ${f.elements.size} öğe")
-            if (onWatch) append(" · Saatte şu an")
-        }
-        val cap = ui.caption(if (f == null) "Dosya okunamadı." else info)
-        cap.gravity = Gravity.CENTER
-        ui.add(box, cap, topDp = 4)
+        val chip = ui.pill("Saatte", Tone.OK)
+        ui.add(box, chip, topDp = 8, width = Ui.WRAP)
+        if (f == null) ui.add(box, ui.caption("Dosya okunamadı."), topDp = 8)
+        val primary = ProgressButton(ui)
+        ui.add(box, primary, topDp = 20, height = ui.dp(52))
+        val del = ui.textButton("Sil") { confirmDeleteFace(e, sheet) }
+        del.setTextColor(ui.color(R.color.danger))
+        ui.add(box, del, topDp = 8, width = Ui.WRAP)
 
-        val d = AlertDialog.Builder(act)
-            .setView(box)
-            .setPositiveButton("Saate yükle", null)
-            .setNeutralButton("Sil", null)
-            .setNegativeButton("Kapat", null)
-            .create()
-        d.setOnShowListener {
-            val up = d.getButton(AlertDialog.BUTTON_POSITIVE)
-            up.isEnabled = f != null && WatchHub.ready && !WatchHub.faceBusy
-            up.setOnClickListener {
-                d.dismiss()
-                if (f != null) confirmUpload(e, f)
-            }
-            d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                if (WatchHub.faceBusy && WatchHub.faceId == e.id) {
-                    act.toast("Bu kadran şu an yükleniyor.")
-                    return@setOnClickListener
-                }
-                d.dismiss()
-                AlertDialog.Builder(act)
-                    .setMessage("\"${e.name}\" galeriden silinsin mi? Saatteki kadran değişmez.")
-                    .setPositiveButton("Sil") { _, _ ->
-                        FaceLibrary.delete(act, e.id)
-                        refreshFaces()
-                    }
-                    .setNegativeButton("Vazgeç", null)
-                    .show()
+        // Durum her yükleme ve galeri değişiminde yeniden boyanır.
+        fun update() {
+            val onWatch = faceOnWatch() == e.id
+            val uploading = WatchHub.faceBusy && WatchHub.faceId == e.id
+            big.set(FaceLibrary.preview(e), onWatch)
+            chip.visibility = if (onWatch) View.VISIBLE else View.GONE
+            when {
+                uploading -> primary.set(ProgressButton.Mode.BUSY, "Yükleniyor %${WatchHub.facePercent}", WatchHub.facePercent)
+                onWatch -> primary.set(ProgressButton.Mode.ON_WATCH, "Saatte")
+                f != null && WatchHub.ready && !WatchHub.faceBusy -> primary.set(ProgressButton.Mode.READY, "Saate yükle")
+                else -> primary.set(ProgressButton.Mode.OFF, "Saate yükle")
             }
         }
+        primary.setOnClickListener {
+            when {
+                f == null -> Unit
+                WatchHub.faceBusy -> act.toast("Kadran yükleniyor; bitince tekrar dene.")
+                !WatchHub.ready -> act.toast("Saat bağlı değil.")
+                else -> confirmUpload(e, f)
+            }
+            update()
+        }
+        update()
+        sheetUpdate = { update() }
+        sheet.onDismiss = { sheetUpdate = null }
+        sheet.show()
+    }
+
+    /** Silmeden önce sorar; yüklenmekte olan kadran silinmez. */
+    private fun confirmDeleteFace(e: FaceLibrary.Entry, sheet: Sheet) {
+        if (WatchHub.faceBusy && WatchHub.faceId == e.id) {
+            act.toast("Bu kadran şu an yükleniyor.")
+            return
+        }
+        val d = AlertDialog.Builder(act)
+            .setMessage("\"${e.name}\" galeriden silinsin mi? Saatteki kadran değişmez.")
+            .setPositiveButton("Sil") { _, _ ->
+                FaceLibrary.delete(act, e.id)
+                sheet.dismiss()
+                refreshFaces()
+            }
+            .setNegativeButton("Vazgeç", null)
+            .create()
+        act.track(d)
         d.show()
     }
 

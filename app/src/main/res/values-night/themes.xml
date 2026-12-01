@@ -17,5 +17,14 @@
         <item name="android:colorBackground">@color/card</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:textColorSecondary">@color/text2</item>
+        <!-- Türkçe büyük harf kuralı "Sil" yerine "SIL" yazar; düğme yazıları olduğu gibi kalır. -->
+        <item name="android:buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/AppDialogButton</item>
+    </style>
+
+    <style name="AppDialogButton" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
     </style>
 </resources>

@@ -130,6 +130,26 @@ class FaceFile private constructor(
             return c.value
         }
 
+        /** Başlık "HSW" imzasıyla mı başlıyor (Hello Haylou derlemesi: "HSWTv1.0")? */
+        fun isHswt(b: ByteArray): Boolean =
+            b.size >= 3 && b[0] == 'H'.code.toByte() && b[1] == 'S'.code.toByte() && b[2] == 'W'.code.toByte()
+
+        /**
+         * "HSWT" imzalı dosyanın başlığını galeri biçimine çevirir: [kimlik u16 LE][00 00][veri boyu u32 LE = boy - 24].
+         * Geri kalan baytlar ve CRC (8..11; 24. bayttan sonrası) aynen kalır. İmza yoksa ya da dosya çok kısaysa
+         * girdi değişmeden döner. Girdi değiştirilmez; yeni dizi döner.
+         */
+        fun normalizeHeader(b: ByteArray, id: Int): ByteArray {
+            if (!isHswt(b) || b.size < HEADER) return b
+            val out = b.copyOf()
+            val i = id and 0xFFFF
+            out[0] = i.toByte(); out[1] = (i shr 8).toByte()
+            out[2] = 0; out[3] = 0
+            val len = (b.size - HEADER).toLong()
+            out[4] = len.toByte(); out[5] = (len shr 8).toByte(); out[6] = (len shr 16).toByte(); out[7] = (len shr 24).toByte()
+            return out
+        }
+
         /** Dosyayı doğrular. Geçersizse nedenini Türkçe döndürür (Result.failure). */
         fun parse(b: ByteArray, screenW: Int = 240, screenH: Int = 240): Result<FaceFile> {
             fun fail(msg: String) = Result.failure<FaceFile>(IllegalArgumentException(msg))

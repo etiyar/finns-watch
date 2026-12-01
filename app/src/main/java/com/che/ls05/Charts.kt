@@ -294,6 +294,9 @@ class FaceThumbView(context: Context) : View(context) {
     private var selected = false
     private var progress = -1
 
+    /** Galeri döşemesi için ince görünüm: 1 dp halka ve dar boşluk (döşemenin kendi yeşil çerçevesi var). */
+    var compact = false
+
     fun set(bmp: android.graphics.Bitmap?, isSelected: Boolean) {
         bitmap = bmp
         selected = isSelected
@@ -313,8 +316,8 @@ class FaceThumbView(context: Context) : View(context) {
         if (size <= 0f) return
         val cx = width / 2f
         val cy = height / 2f
-        val stroke = (if (selected || progress >= 0) 2.5f else 1f) * density
-        val gap = 3f * density
+        val stroke = (if (compact && progress < 0) 1f else if (selected || progress >= 0) 2.5f else 1f) * density
+        val gap = (if (compact) 2f else 3f) * density
         val r = size / 2f - stroke - gap
         val b = bitmap
         if (b != null) {
@@ -339,7 +342,7 @@ class FaceThumbView(context: Context) : View(context) {
             ring.strokeCap = Paint.Cap.ROUND
             canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * progress / 100f, false, ring)
         } else {
-            ring.color = context.getColor(if (selected) R.color.accent else R.color.border)
+            ring.color = context.getColor(if (selected && !compact) R.color.accent else R.color.border)
             canvas.drawCircle(cx, cy, rr, ring)
         }
     }
