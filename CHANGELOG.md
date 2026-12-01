@@ -4,6 +4,20 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha8 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi (CI), cihazda doğrulanmadı. Yığın: PR #49 (alpha7) üstüne kuruldu.
+
+- Yağmur uyarısı (Saat > Hava durumu): akşam, yarın yağmur olacaksa telefona ve saate bildirim. Varsayılan saatler 20:00 ve 21:00; en çok 4 saat, "+ Saat ekle" ile eklenir, dokununca (onayla) silinir.
+- Yarın için saat aralığı (varsayılan 07:00-21:00) ve eşik (%40, %50, %60, %70; varsayılan %50). Yağmurlu saat: olasılık eşikte ya da üstünde, 0,3 mm ve üstü yağış, ya da yağmur/sağanak/gök gürültüsü kodu. Art arda saatler aralık olur, en çok 2 aralık yazılır ("Yarın yağmur: 08:00-11:00 ve 17:00-19:00 …, %80"); gök gürültüsünde "Yarın yağmur ve fırtına".
+- "Yağmur yoksa da bildir" (varsayılan kapalı): "Yarın yağmur beklenmiyor". Kapalıyken yağmur yoksa bildirim gelmez.
+- "Yağmur yaklaşınca uyar" (varsayılan kapalı, 1/2/3 saat): 07:00-22:00 arası saat başı bakılır; aynı yağmur bloğu için günde bir kez "Yağmur 15:00 civarı, %70".
+- "Şimdi dene": yarın kontrolünü hemen yapar, sonucu "Deneme:" önekiyle telefona ve saate gönderir. Son kontrolün saati ve sonucu ayarda görünür.
+- Bildirim "Yağmur uyarısı" kanalında (varsayılan önem) gelir; saat hazırsa aynı metin "Yağmur" başlığıyla saate de gider, değilse yalnızca telefona.
+- Alarmlar: tam zamanlı alarm izni varsa tam zamanlı, yoksa 10 dk'lık pencere (ayarda "±10 dk" notu). Telefon açılışı, güncelleme, saat/saat dilimi değişimi ve ayar değişiminde yeniden kurulur. Her kontrolde taze veri alınır; ağ yoksa 12 saatten genç son veri kullanılır ("(son veri 20:00)"), yoksa bildirim gönderilmez. Yeni izin yok, konum yok, arka plan servisi yok.
+- Hava durumu kutusu artık Band 8'de de görünür (şehir seçimi ve yağmur uyarısı için); "saate gönder" anahtarı yalnızca hava desteği olan saatte.
+- Yağmur ayarları yedeğe girer; son kontrol, önbellek ve gönderim kaydı girmez.
+
 ## v0.17.0-alpha7 | Geliştirme (cihazda doğrulanmadı)
 
 Derlendi, cihazda doğrulanmadı. Cihazda doğrulananlar: kadran klasörü (Klasör seç, tarama, Yenile) ve yedekte kadranlar (kullanıcı 30 Kas 2026'da bildirdi).

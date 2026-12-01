@@ -123,10 +123,12 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     ) { on ->
         Prefs.setWeatherEnabled(act, on)
         if (on && Prefs.weatherLat(act) == null) pickCity() else if (on) WeatherSync.refresh(act, force = true)
+        RainAlerts.reschedule(act)
         refreshExtras()
     }
     private val cityRow: NavRow = ui.navRow(null, "Şehir", null, "") { pickCity() }
     private val weatherInfo: TextView = ui.caption("")
+    private val rain = RainSection(act)
 
     // Uyarılar ve son görülen yer
     private val alertsBox = ui.collapsible("Uzaklaşma uyarısı ve kumanda", null, R.drawable.ic_alert, open = false)
@@ -299,6 +301,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
             }
         }, width = Ui.WRAP, leftDp = 8)
         ui.add(weatherBox.content, wxBottom, topDp = 4)
+        ui.add(weatherBox.content, rain.view, topDp = 8)
         ui.add(body, weatherBox.view, topDp = 12)
 
         ui.add(alertsBox.content, lostAlert.view)
@@ -594,7 +597,9 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         show(band8Idle.view, band)
         if (band) band8Idle.refresh()
         show(profileBox.view, caps.profile && active != null)
-        show(weatherBox.view, caps.weather && active != null)
+        // Yağmur uyarısı saatin hava özelliğine bağlı değildir; kutu her etkin saatte görünür.
+        show(weatherBox.view, active != null)
+        show(weatherSwitch.view, caps.weather)
         show(remote.view, caps.musicRemote || caps.findPhone)
         show(settingsCard, active != null)
         refreshProfile()
@@ -633,6 +638,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         weatherSwitch.toggle.set(Prefs.weatherEnabled(act))
         cityRow.value.text = Prefs.weatherCityName(act).ifEmpty { "Seçilmedi" }
         weatherInfo.text = WeatherSync.summary(act)
+        rain.refresh()
         remote.toggle.set(Prefs.remoteControl(act))
         lostAlert.toggle.set(Prefs.lostAlert(act))
         lostQuiet.toggle.set(Prefs.lostQuiet(act))
@@ -1062,6 +1068,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                                 val r = ui.navRow(null, city.name, city.detail.ifEmpty { null }, null) {
                                     Prefs.setWeatherCity(act, city.name, city.lat, city.lon)
                                     Prefs.setWeatherEnabled(act, true)
+                                    RainAlerts.reschedule(act)
                                     dialog.dismiss()
                                     refreshExtras()
                                     WeatherSync.refresh(act, force = true) { e ->
