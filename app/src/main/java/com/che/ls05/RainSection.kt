@@ -4,7 +4,9 @@ import android.app.AlertDialog
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.che.ls05.protocol.RainPlanner
+import java.time.LocalDateTime
 
 /**
  * Hava durumu bölümündeki "Yağmur uyarısı" ayarları. Her değişiklik anında kaydedilir ve alarmlar yeniden kurulur.
@@ -60,11 +62,36 @@ class RainSection(private val act: MainActivity) {
         changed()
     }
     private val state = ui.caption("")
+
+    // Yağmur tahmini paneli: uyarı açık olmasa da hava durumu ve şehir varsa görünür.
+    private val panel: LinearLayout = ui.vertical()
+    private val todayLabel = ui.caption("Bugün")
+    private val todayText: TextView = ui.text("", 14f)
+    private val tomorrowLabel = ui.caption("Yarın")
+    private val tomorrowText: TextView = ui.text("", 14f)
+    private val strip = RainStripView(act)
+    private val panelNote = ui.caption("")
+    private var loading = false
+    private var lastTry = 0L
     private val tryButton = ui.tonal("Şimdi dene") { tryNow() }
 
     init {
         ui.add(view, ui.divider(), height = ui.dp(1), topDp = 8)
         ui.add(view, master.view, topDp = 4)
+
+        ui.add(panel, ui.divider(), height = ui.dp(1), topDp = 4)
+        ui.add(panel, ui.text("Yağmur tahmini", 15f), topDp = 12)
+        val r1 = ui.horizontal()
+        ui.add(r1, todayLabel, width = ui.dp(56))
+        ui.add(r1, todayText, width = 0, weight = 1f)
+        ui.add(panel, r1, topDp = 8)
+        val r2 = ui.horizontal()
+        ui.add(r2, tomorrowLabel, width = ui.dp(56))
+        ui.add(r2, tomorrowText, width = 0, weight = 1f)
+        ui.add(panel, r2, topDp = 6)
+        ui.add(panel, strip, height = ui.dp(72), topDp = 12)
+        ui.add(panel, panelNote, topDp = 4)
+        ui.add(view, panel)
 
         ui.add(details, ui.divider(), height = ui.dp(1))
         ui.add(details, ui.text("Akşam uyarı saatleri", 15f), topDp = 12)
@@ -123,6 +150,50 @@ class RainSection(private val act: MainActivity) {
         } else null
         state.text = off ?: line ?: ""
         state.visibility = if (state.text.isEmpty()) View.GONE else View.VISIBLE
+        refreshPanel()
+        if (RainAlerts.forecastAvailable(act) && !RainAlerts.forecastFresh(act)) reload(force = false)
+    }
+
+    /** Paneli önbellekten çizer (ağa çıkmaz). */
+    private fun refreshPanel() {
+        if (!RainAlerts.forecastAvailable(act)) { panel.visibility = View.GONE; return }
+        panel.visibility = View.VISIBLE
+        val f = RainAlerts.cachedForecast(act)
+        if (f == null) {
+            todayText.text = if (loading) "Alınıyor…" else "Veri yok"
+            tomorrowText.text = ""
+            strip.visibility = View.GONE
+            panelNote.text = ""
+            return
+        }
+        val s = Prefs.rainSettings(act)
+        val now = LocalDateTime.now()
+        val today = RainPlanner.panelRow("Bugün", RainPlanner.todayForecast(f.points, s, now), showPeak = false)
+        val tomorrow = RainPlanner.panelRow("Yarın", RainPlanner.tomorrowForecast(f.points, s, now), showPeak = true)
+        todayText.text = today.text
+        todayText.setTextColor(ui.color(if (today.rainy) R.color.accent_text else R.color.text))
+        tomorrowText.text = tomorrow.text
+        tomorrowText.setTextColor(ui.color(if (tomorrow.rainy) R.color.accent_text else R.color.text))
+        val next = RainPlanner.next24(f.points, now)
+        strip.set(next, s.threshold)
+        strip.visibility = if (next.isEmpty()) View.GONE else View.VISIBLE
+        val t = Fmt.local(f.at)
+        val at = if (t.toLocalDate() == now.toLocalDate()) Fmt.hm(t.hour, t.minute) else Fmt.dayMs(f.at)
+        panelNote.text = if (loading) "Güncelleniyor…" else "Son veri $at"
+    }
+
+    /** Tahmin verisini yeniler. [force] false ise art arda denemeler dakikada bir ile sınırlanır. */
+    fun reload(force: Boolean) {
+        if (!RainAlerts.forecastAvailable(act) || loading) return
+        val nowMs = System.currentTimeMillis()
+        if (!force && nowMs - lastTry < 60_000L) return
+        lastTry = nowMs
+        loading = true
+        refreshPanel()
+        RainAlerts.loadForecast(act) {
+            loading = false
+            refreshPanel()
+        }
     }
 
     private fun refreshChips() {

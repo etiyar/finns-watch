@@ -1,5 +1,6 @@
 package com.che.ls05.protocol
 
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** Bir saatlik tahmin. [time] yerel saat (Open-Meteo timezone=auto), [probability] yüzde, [mm] yağış miktarı. */
@@ -17,8 +18,20 @@ data class RainSettings(
 /** Gönderilecek uyarı. [key] aynı uyarının tekrarını engellemek içindir. */
 data class RainAlert(val text: String, val key: String, val rain: Boolean)
 
-/** Yarın kontrolünün sonucu: [hasData] pencerede hiç saat yoksa false (veri eksik, "yağmur yok" denmez). */
-data class TomorrowResult(val hasData: Boolean, val rainy: Boolean, val text: String)
+/**
+ * Yarın kontrolünün sonucu: [hasData] pencerede hiç saat yoksa false (veri eksik, "yağmur yok" denmez).
+ * [peak] penceredeki en yüksek yağış olasılığı (yüzde). [summary] neyin kontrol edildiğini söyler (durum satırı için).
+ */
+data class TomorrowResult(
+    val hasData: Boolean, val rainy: Boolean, val text: String,
+    val peak: Int = 0, val summary: String = "",
+)
+
+/** Bir günün yağmur özeti (ekrandaki "Yağmur tahmini" paneli). [blocks] tamamı; ekranda en çok [RainPlanner.PANEL_BLOCKS]. */
+class DayForecast(val hasData: Boolean, val blocks: List<RainPlanner.Block>, val peak: Int)
+
+/** Panelde bir satır: [label] "Bugün"/"Yarın", [text] sağ taraf, [rainy] vurgu için. */
+data class PanelRow(val label: String, val text: String, val rainy: Boolean)
 
 /**
  * Yağmur uyarısı mantığı. Android'e bağlı değildir; saatler yerel saat olarak verilir.
@@ -31,6 +44,8 @@ object RainPlanner {
     const val MM_LIMIT = 0.3
     const val MAX_TIMES = 4
     const val MAX_RANGES = 2
+    const val PANEL_BLOCKS = 3
+    const val STRIP_HOURS = 24
     val THRESHOLDS = listOf(40, 50, 60, 70)
     val LEADS = listOf(1, 2, 3)
     val DEFAULT_TIMES = listOf(20 * 60, 21 * 60)
@@ -89,13 +104,62 @@ object RainPlanner {
         val win = tomorrowWindow(points, s, now)
         if (win.isEmpty()) return TomorrowResult(false, false, "")
         val bl = blocks(win, s.threshold)
-        if (bl.isEmpty()) return TomorrowResult(true, false, "Yarın yağmur beklenmiyor")
+        val peak = peak(win)
+        if (bl.isEmpty()) {
+            return TomorrowResult(true, false, "Yarın yağmur beklenmiyor", peak,
+                "yarın ${windowLabel(s)} yağmur yok (en yüksek %$peak)")
+        }
         val shown = bl.take(MAX_RANGES).joinToString(" ve ") { "${hour(it.start.hour)}–${hour(it.endHour)}" }
         val more = if (bl.size > MAX_RANGES) " …" else ""
         val thunder = bl.any { it.thunder }
         val head = if (thunder) "Yarın yağmur ve fırtına: " else "Yarın yağmur: "
-        return TomorrowResult(true, true, head + shown + more + probText(bl.maxOf { it.maxProb }))
+        val maxProb = bl.maxOf { it.maxProb }
+        val kind = if (thunder) "yağmur ve fırtına" else "yağmur"
+        return TomorrowResult(true, true, head + shown + more + probText(maxProb), peak,
+            "yarın $shown$more $kind${probText(maxProb)}")
     }
+
+    /** Saatler içindeki en yüksek yağış olasılığı (yüzde); boşsa 0. */
+    fun peak(hours: List<RainHour>): Int = hours.maxOfOrNull { it.probability } ?: 0
+
+    /** "07–21" gibi kısa pencere etiketi. */
+    fun windowLabel(s: RainSettings): String = String.format("%02d–%02d", s.startHour, s.endHour)
+
+    /** [day] gününde [fromHour] (dahil) ile [toHour] (hariç) arası blokları ve en yüksek olasılığı verir. */
+    fun dayForecast(points: List<RainHour>, day: LocalDate, fromHour: Int, toHour: Int, threshold: Int): DayForecast {
+        val win = points.filter { it.time.toLocalDate() == day && it.time.hour >= fromHour && it.time.hour < toHour }
+        return DayForecast(win.isNotEmpty(), blocks(win, threshold), peak(win))
+    }
+
+    /** Bugünün kalan saatleri (şimdiki saat dahil, gece yarısına kadar). */
+    fun todayForecast(points: List<RainHour>, s: RainSettings, now: LocalDateTime): DayForecast =
+        dayForecast(points, now.toLocalDate(), now.hour, 24, s.threshold)
+
+    /** Yarının, uyarılarla aynı saat penceresi. */
+    fun tomorrowForecast(points: List<RainHour>, s: RainSettings, now: LocalDateTime): DayForecast =
+        dayForecast(points, now.toLocalDate().plusDays(1), s.startHour, s.endHour, s.threshold)
+
+    /** "21:00–23:00 · %60"; olasılık 0 ise yüzde yazılmaz. */
+    fun blockText(b: Block): String = "${hour(b.start.hour)}–${hour(b.endHour)}" + (if (b.maxProb > 0) " · %${b.maxProb}" else "")
+
+    /** Panel satırı. Yağmur varsa en çok [PANEL_BLOCKS] blok; yoksa "Yağmur yok" (yarın için en yüksek olasılıkla). */
+    fun panelRow(label: String, f: DayForecast, showPeak: Boolean): PanelRow {
+        if (!f.hasData) return PanelRow(label, "Veri yok", false)
+        if (f.blocks.isEmpty()) {
+            return PanelRow(label, if (showPeak) "Yağmur yok (en yüksek %${f.peak})" else "Yağmur yok", false)
+        }
+        val more = if (f.blocks.size > PANEL_BLOCKS) " …" else ""
+        return PanelRow(label, f.blocks.take(PANEL_BLOCKS).joinToString(", ") { blockText(it) } + more, true)
+    }
+
+    /** Önümüzdeki 24 saat: şimdiki saatten başlar, en çok [STRIP_HOURS] saat. */
+    fun next24(points: List<RainHour>, now: LocalDateTime): List<RainHour> {
+        val from = now.withMinute(0).withSecond(0).withNano(0)
+        return points.filter { !it.time.isBefore(from) }.sortedBy { it.time }.take(STRIP_HOURS)
+    }
+
+    /** Şeritte saat etiketi konacak sıralar: her 6 saatte bir. */
+    fun stripLabelIndexes(count: Int): List<Int> = (0 until count step 6).toList()
 
     /** Akşam uyarısı. Yağmur yoksa yalnızca [RainSettings.notifyNone] açıksa uyarı verir; veri yoksa null. */
     fun tomorrow(points: List<RainHour>, s: RainSettings, now: LocalDateTime): RainAlert? {

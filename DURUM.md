@@ -1,9 +1,9 @@
 # Finn's Watch | DURUM (önce bunu oku)
 
-Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha8.
+Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha9.
 
 ## Sürüm ve dal
-- Geliştirme dalı: `dev/v0.17`. Güncel sürüm: **0.17.0-alpha8** (derlendi, cihazda doğrulanmadı). alpha8, PR #49 (alpha7) üstüne kurulu bir dalda (`feat/v0.17-alpha8-rain`).
+- Geliştirme dalı: `dev/v0.17`. Güncel sürüm: **0.17.0-alpha9** (derlendi, cihazda doğrulanmadı). alpha9 (`feat/v0.17-alpha9-rain-ui`), PR #50 (alpha8, `feat/v0.17-alpha8-rain`) üstüne kurulu; o da PR #49 (alpha7) üstünde.
 - `main` kararlı sürüm içindir. İşe başlamadan uzak dalın son commit'ini ve açık PR'ları kontrol et.
 
 ## Saatler
@@ -12,12 +12,17 @@ Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha8.
 
 ## Açık işler
 - Band 8 yeniden eşleştirme ve kadran/bildirim denemelerinin tekrarı.
-- alpha6, alpha7 ve alpha8 özelliklerinin cihazda denenmesi (aşağıda).
+- alpha6, alpha7, alpha8 ve alpha9 özelliklerinin cihazda denenmesi (aşağıda).
 - Band 8 bildirim dayanıklılığı: kapalı uygulama filtresi, telefon açılışında bağlantı (`docs/PLAN.md`).
 - Band 8 hava, hareketsizlik, kural titreşimi.
 
 ## Cihazda doğrulandı
 - Kadran klasörü (Klasör seç, otomatik tarama, Yenile) ve yedekte kadranlar: kullanıcı 30 Kas 2026'da cihazda klasör seçmenin çalıştığını ve testlerinin geçtiğini bildirdi.
+
+## Cihazda doğrulanmamış (alpha9)
+- Hava özeti "Şu an:" öneki; yağmur durum satırı ("20:01 kontrol: yarın 07–21 yağmur yok (en yüksek %20)").
+- "Şimdi dene" yağmur yokken de telefona ve saate bildirir; zamanlı kontrol yağmur yokken ("Yağmur yoksa da bildir" kapalı) sessiz kalır (alpha8 cihaz testinde 20:00 alarmı çalıştı, bildirim yoktu: tasarım gereği).
+- "Yağmur tahmini" paneli (Bugün/Yarın blokları, 24 saatlik çubuk şeridi, "Son veri"): açık/koyu temada görünüm, uyarı kapalıyken görünmesi, Güncelle ve ekran açılışında yenileme.
 
 ## Cihazda doğrulanmamış (alpha8)
 - Yağmur uyarısı (Saat > Hava durumu): akşam saatlerinde (varsayılan 20:00, 21:00) alarmın gerçekten zamanında çalışması, tam zamanlı izin yokken pencere gecikmesi, Doze/uyku altında davranış, telefon yeniden başlatınca ve saat dilimi değişince yeniden kurulum.

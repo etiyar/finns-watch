@@ -240,11 +240,13 @@ object RainAlerts {
             WatchHub.log("Yağmur uyarısı: yarın için veri yok.")
             return "Yarın için veri yok."
         }
-        Prefs.setRainLast(c, nowMs, if (r.rainy) "yarın yağmur var" else "yarın yağmur yok")
+        Prefs.setRainLast(c, nowMs, r.summary)
         val text = r.text + staleSuffix(data.staleAt)
         if (trial) {
-            deliver(c, "Deneme: $text", NOTIF_TRIAL)
-            return text
+            // Deneme, yağmur olmasa da bildirir ve neyin kontrol edildiğini yazar.
+            val body = (if (r.rainy) r.text else r.summary) + staleSuffix(data.staleAt)
+            deliver(c, "Deneme: $body", NOTIF_TRIAL)
+            return body
         }
         if (!r.rainy && !s.notifyNone) {
             WatchHub.log("Yağmur uyarısı: yarın yağmur yok, bildirim gönderilmedi.")
@@ -279,11 +281,49 @@ object RainAlerts {
         run(c.applicationContext, KIND_TOMORROW, trial = true, done = done)
     }
 
-    /** "Son kontrol 20:00 · yarın yağmur var"; kontrol yapılmadıysa null. */
+    /** "20:01 kontrol: yarın 07–21 yağmur yok (en yüksek %20)"; bugün değilse saatin önüne "dün" ya da tarih gelir. Kontrol yapılmadıysa null. */
     fun stateLine(c: Context): String? {
         val at = Prefs.rainLastAt(c)
         if (at <= 0L) return null
-        return "Son kontrol ${Fmt.dayMs(at)} · ${Prefs.rainLastResult(c)}"
+        val t = Fmt.local(at)
+        val when_ = if (t.toLocalDate() == java.time.LocalDate.now()) Fmt.hm(t.hour, t.minute) else Fmt.dayMs(at)
+        return "$when_ kontrol: ${Prefs.rainLastResult(c)}"
+    }
+
+    // ---------- Tahmin paneli ----------
+
+    /** Panelin verisi: [at] verinin alındığı an (önbellek eskiyse eski an). */
+    class Forecast(val points: List<RainHour>, val at: Long)
+
+    /** Panel için yenileme eşiği. */
+    const val PANEL_MAX_AGE_MS = 60 * 60_000L
+
+    /** Hava durumu açık ve şehir seçili mi (yağmur uyarısı açık olmasa da). */
+    fun forecastAvailable(c: Context): Boolean = Prefs.weatherEnabled(c) && Prefs.weatherLat(c) != null
+
+    /** Önbellekteki saatlik veri (ağa çıkmaz); yoksa null. */
+    fun cachedForecast(c: Context): Forecast? {
+        val text = Prefs.rainCache(c) ?: return null
+        val at = Prefs.rainCacheAt(c)
+        if (at <= 0L) return null
+        return try { Forecast(parsePoints(text), at) } catch (e: Exception) { null }
+    }
+
+    /** Önbellek panel için yeterince taze mi. */
+    fun forecastFresh(c: Context): Boolean {
+        val at = Prefs.rainCacheAt(c)
+        return at > 0L && System.currentTimeMillis() - at <= PANEL_MAX_AGE_MS
+    }
+
+    /** Arka planda yeniler (başarısızsa 12 saatten genç önbellek); sonuç ana iş parçacığında. */
+    fun loadForecast(c: Context, done: (Forecast?) -> Unit) {
+        val app = c.applicationContext
+        Thread({
+            val f = try {
+                load(app, useCache = true)?.let { Forecast(it.points, it.staleAt ?: System.currentTimeMillis()) }
+            } catch (e: Exception) { null }
+            main.post { done(f) }
+        }, "rain-forecast").start()
     }
 }
 

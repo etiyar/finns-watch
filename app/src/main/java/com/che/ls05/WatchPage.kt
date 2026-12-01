@@ -298,6 +298,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                     if (err != null) act.toast(err)
                     refreshExtras()
                 }
+                rain.reload(force = true)
             }
         }, width = Ui.WRAP, leftDp = 8)
         ui.add(weatherBox.content, wxBottom, topDp = 4)
@@ -1068,6 +1069,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                                 val r = ui.navRow(null, city.name, city.detail.ifEmpty { null }, null) {
                                     Prefs.setWeatherCity(act, city.name, city.lat, city.lon)
                                     Prefs.setWeatherEnabled(act, true)
+                                    Prefs.clearRainCache(act)
                                     RainAlerts.reschedule(act)
                                     dialog.dismiss()
                                     refreshExtras()

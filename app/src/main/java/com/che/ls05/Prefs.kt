@@ -231,6 +231,7 @@ object Prefs {
     fun rainCache(c: Context): String? = p(c).getString("rainCache", null)
     fun rainCacheAt(c: Context): Long = p(c).getLong("rainCacheAt", 0L)
     fun setRainCache(c: Context, json: String, at: Long) = p(c).edit().putString("rainCache", json).putLong("rainCacheAt", at).apply()
+    fun clearRainCache(c: Context) = p(c).edit().remove("rainCache").remove("rainCacheAt").apply()
     fun rainSoonKey(c: Context): String? = p(c).getString("rainSoonKey", null)
     fun setRainSoonKey(c: Context, key: String) = p(c).edit().putString("rainSoonKey", key).apply()
     fun rainLastAt(c: Context): Long = p(c).getLong("rainLastAt", 0L)

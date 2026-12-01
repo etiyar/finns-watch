@@ -4,6 +4,17 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.17.0-alpha9 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi (CI), cihazda doğrulanmadı. Yığın: PR #50 (alpha8) üstüne kuruldu.
+
+- Hava durumu özeti "Şu an:" önekiyle başlar ("Antalya · Şu an: 12° Sağanak · 20:01"); saat bugünse yalnızca saat yazılır. Üstteki satır şimdiki hava, yağmur uyarısı ise yarın içindir.
+- Yağmur uyarısı durum satırı neyin kontrol edildiğini ve en yüksek olasılığı yazar: "20:01 kontrol: yarın 07–21 yağmur yok (en yüksek %20)" ya da "20:01 kontrol: yarın 08:00–11:00 yağmur, %80". "bugün" yazılmaz; kontrol bugün değilse "dün 20:01" ya da tarih gelir.
+- "Şimdi dene" yağmur olmasa da telefona ve saate bildirim gönderir: "Deneme: yarın 07–21 yağmur yok (en yüksek %20)". Zamanlı kontroller eskisi gibi: yağmur yoksa "Yağmur yoksa da bildir" kapalıyken sessiz.
+- Yeni "Yağmur tahmini" paneli (Hava durumu bölümünde, yağmur uyarısı kapalıyken de; hava durumu açık ve şehir seçili olmalı): Bugün (kalan saatler) ve Yarın (uyarıdaki saat aralığı) için yağmur blokları ve en yüksek olasılık, günde en çok 3 blok. Aynı eşik ve blok kuralı uyarılarla ortak. Altında önümüzdeki 24 saatin ince çubuk şeridi (eşik ve üstü vurgu rengi, altı soluk, 6 saatte bir saat), ve "Son veri HH:MM".
+- Panel verisi önbelleklenir; "Güncelle"ye basınca, ekran açılırken önbellek 1 saatten eskiyse ve her zamanlı kontrolden sonra yenilenir. Yeni izin yok, arka plan servisi yok.
+- Şehir değişince eski şehrin yağmur önbelleği silinir.
+
 ## v0.17.0-alpha8 | Geliştirme (cihazda doğrulanmadı)
 
 Derlendi (CI), cihazda doğrulanmadı. Yığın: PR #49 (alpha7) üstüne kuruldu.

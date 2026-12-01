@@ -192,4 +192,90 @@ class RainPlannerTest {
         assertFalse(RainPlanner.validWindow(7, 7))
         assertTrue(RainPlanner.validWindow(0, 24))
     }
+
+    @Test
+    fun summaryNoRainShowsWindowAndPeak() {
+        val d = tomorrow(mapOf(10 to Triple(20, 0.0, 3)))
+        val r = RainPlanner.tomorrowResult(d, s, now)
+        assertEquals(20, r.peak)
+        assertEquals("yarın 07–21 yağmur yok (en yüksek %20)", r.summary)
+    }
+
+    @Test
+    fun summaryPeakIgnoresHoursOutsideWindow() {
+        val d = tomorrow(mapOf(3 to Triple(45, 0.0, 3), 12 to Triple(15, 0.0, 3)))
+        assertEquals(15, RainPlanner.tomorrowResult(d, s, now).peak)
+    }
+
+    @Test
+    fun summaryRain() {
+        val d = tomorrow(wet(8, 9, 10))
+        assertEquals("yarın 08:00–11:00 yağmur, %80", RainPlanner.tomorrowResult(d, s, now).summary)
+        val t = tomorrow(mapOf(14 to Triple(70, 0.0, 95)))
+        assertEquals("yarın 14:00–15:00 yağmur ve fırtına, %70", RainPlanner.tomorrowResult(t, s, now).summary)
+    }
+
+    private fun today(rain: Map<Int, Triple<Int, Double, Int>> = emptyMap()): List<RainHour> =
+        (0..23).map { h ->
+            val r = rain[h] ?: Triple(10, 0.0, 3)
+            RainHour(LocalDateTime.of(2026, 12, 1, h, 0), r.first, r.second, r.third)
+        }
+
+    @Test
+    fun todayForecastOnlyRemainingHours() {
+        val d = today(wet(5, 6, 21, 22, p = 60))
+        val f = RainPlanner.todayForecast(d + tomorrow(), s, LocalDateTime.of(2026, 12, 1, 20, 30))
+        assertEquals(1, f.blocks.size)
+        val row = RainPlanner.panelRow("Bugün", f, false)
+        assertEquals(PanelRow("Bugün", "21:00–23:00 · %60", true), row)
+    }
+
+    @Test
+    fun todayCurrentHourCounts() {
+        val f = RainPlanner.todayForecast(today(wet(20)), s, LocalDateTime.of(2026, 12, 1, 20, 59))
+        assertEquals("20:00–21:00 · %80", RainPlanner.panelRow("Bugün", f, false).text)
+    }
+
+    @Test
+    fun panelNoRainAndNoData() {
+        val f = RainPlanner.todayForecast(today(), s, now)
+        assertEquals(PanelRow("Bugün", "Yağmur yok", false), RainPlanner.panelRow("Bugün", f, false))
+        val tf = RainPlanner.tomorrowForecast(tomorrow(mapOf(9 to Triple(20, 0.0, 3))), s, now)
+        assertEquals("Yağmur yok (en yüksek %20)", RainPlanner.panelRow("Yarın", tf, true).text)
+        val none = RainPlanner.todayForecast(emptyList(), s, now)
+        assertEquals("Veri yok", RainPlanner.panelRow("Bugün", none, false).text)
+    }
+
+    @Test
+    fun panelTomorrowUsesWindowAndShowsThreeBlocks() {
+        val d = tomorrow(wet(2, 8, 10, 12, 14, 16, p = 55))
+        val f = RainPlanner.tomorrowForecast(d, s, now)
+        assertEquals(5, f.blocks.size)
+        val text = RainPlanner.panelRow("Yarın", f, true).text
+        assertEquals("08:00–09:00 · %55, 10:00–11:00 · %55, 12:00–13:00 · %55 …", text)
+    }
+
+    @Test
+    fun panelTwoBlocksFormat() {
+        val d = tomorrow(mapOf(13 to Triple(40, 0.0, 3), 14 to Triple(40, 0.0, 3), 18 to Triple(55, 0.0, 3)))
+        val f = RainPlanner.tomorrowForecast(d, s.copy(threshold = 40), now)
+        assertEquals("13:00–15:00 · %40, 18:00–19:00 · %55", RainPlanner.panelRow("Yarın", f, true).text)
+    }
+
+    @Test
+    fun next24StartsAtCurrentHour() {
+        val pts = today() + tomorrow()
+        val n = RainPlanner.next24(pts, LocalDateTime.of(2026, 12, 1, 20, 40))
+        assertEquals(24, n.size)
+        assertEquals(LocalDateTime.of(2026, 12, 1, 20, 0), n.first().time)
+        assertEquals(LocalDateTime.of(2026, 12, 2, 19, 0), n.last().time)
+    }
+
+    @Test
+    fun next24ShortData() {
+        val n = RainPlanner.next24(today(), LocalDateTime.of(2026, 12, 1, 20, 0))
+        assertEquals(4, n.size)
+        assertEquals(listOf(0), RainPlanner.stripLabelIndexes(4))
+        assertEquals(listOf(0, 6, 12, 18), RainPlanner.stripLabelIndexes(24))
+    }
 }
