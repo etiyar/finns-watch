@@ -161,6 +161,8 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     ) { on -> toggleLastSeen(on) }
     private val lastSeenBox: LinearLayout = ui.vertical()
     private var lastSeenAsked = false
+    /** Şehir penceresindeki "Konumumu kullan" için izin beklerken devam edecek iş. */
+    private var cityLocPending: (() -> Unit)? = null
     private var lastSeenDenied = false
 
     init {
@@ -1035,11 +1037,43 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
 
     // ---------- Hava durumu ve son görülen yer ----------
 
+    /** Seçilen yeri kaydeder, ayarları ve veriyi yeniler. */
+    private fun applyCity(name: String, lat: Double, lon: Double, dialog: AlertDialog) {
+        Prefs.setWeatherCity(act, name, lat, lon)
+        Prefs.setWeatherEnabled(act, true)
+        RainAlerts.reschedule(act)
+        dialog.dismiss()
+        refreshExtras()
+        WeatherSync.refresh(act, force = true) { e ->
+            if (e != null) act.toast(e)
+            refreshExtras()
+        }
+    }
+
+    /** "Konumumu kullan": izin gerekirse ister, tek yaklaşık konumdan ilçeyi bulur. */
+    private fun useMyLocation(dialog: AlertDialog, status: android.widget.TextView) {
+        val go = {
+            status.text = "Konum alınıyor…"
+            CityLocator.locate(act) { place, err ->
+                if (err != null || place == null) status.text = err ?: "Konum alınamadı."
+                else applyCity(place.name, place.lat, place.lon, dialog)
+            }
+        }
+        if (LastSeen.hasPermission(act)) { go(); return }
+        cityLocPending = go
+        val perms = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION, android.Manifest.permission.ACCESS_FINE_LOCATION)
+        } else {
+            arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        }
+        act.requestPermissions(perms, MainActivity.REQ_LOCATION)
+    }
+
     /** Şehir arama penceresi. */
     private fun pickCity() {
         val box = ui.vertical()
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0)
-        val field = ui.field("Şehir adı, ör. İstanbul")
+        val field = ui.field("Şehir ya da ilçe adı, ör. Muratpaşa")
         field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         ui.add(box, field)
         field.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -1051,9 +1085,11 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
             .setTitle("Şehir seç")
             .setView(ui.scroll(box))
             .setPositiveButton("Ara", null)
+            .setNeutralButton("Konumumu kullan", null)
             .setNegativeButton("Vazgeç", null)
             .create()
         dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { useMyLocation(dialog, status) }
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val q = field.text.toString().trim()
                 if (q.length < 2) { status.text = "En az 2 harf yaz."; return@setOnClickListener }
@@ -1066,17 +1102,8 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                         else -> {
                             status.text = "Birini seç:"
                             for (city in cities) {
-                                val r = ui.navRow(null, city.name, city.detail.ifEmpty { null }, null) {
-                                    Prefs.setWeatherCity(act, city.name, city.lat, city.lon)
-                                    Prefs.setWeatherEnabled(act, true)
-                                    Prefs.clearRainCache(act)
-                                    RainAlerts.reschedule(act)
-                                    dialog.dismiss()
-                                    refreshExtras()
-                                    WeatherSync.refresh(act, force = true) { e ->
-                                        if (e != null) act.toast(e)
-                                        refreshExtras()
-                                    }
+                                val r = ui.navRow(null, city.label, null, null) {
+                                    applyCity(city.name, city.lat, city.lon, dialog)
                                 }
                                 ui.add(list, r.view)
                             }
@@ -1090,6 +1117,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                 true
             }
         }
+        dialog.setOnDismissListener { cityLocPending = null }
         act.track(dialog)
         dialog.show()
     }
@@ -1130,6 +1158,11 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
 
     /** Konum izni penceresi kapandı. */
     fun onLocationPermission(granted: Boolean) {
+        cityLocPending?.let {
+            cityLocPending = null
+            if (granted) it() else act.toast("Konum izni verilmedi.")
+            return
+        }
         if (!lastSeenAsked) return
         lastSeenAsked = false
         if (granted) {
