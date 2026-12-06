@@ -128,7 +128,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val profileRetry: Button = ui.tonal("Yeniden gönder") { SettingsStore.retry(act, ProfileSetting.KEY) }
 
     // Hava durumu: Ayarlar'da anahtar ve satır; ayrıntılar tam ekran sayfada.
-    private val weatherScreen: LinearLayout = ui.vertical()
+    val weather = WeatherScreen(act)
     private val weatherSwitch: SwitchRow = ui.switchRow(
         "Havayı saate gönder",
         "Open-Meteo'dan saatte bir alınır. Yalnızca açıkken internete çıkılır.",
@@ -141,9 +141,6 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     }
     private val weatherRow: NavRow = ui.navRow(R.drawable.ic_weather, "Hava durumu", "Şehir, güncelleme, yağmur uyarısı", "") { openWeather() }
     private val weatherCard: LinearLayout = ui.card(padDp = 16, padVDp = 4)
-    private val cityRow: NavRow = ui.navRow(null, "Şehir", null, "") { pickCity() }
-    private val weatherInfo: TextView = ui.caption("")
-    private val rain = RainSection(act)
 
     // Uyarılar ve son görülen yer
     private val alertsBox = ui.collapsible("Uzaklaşma uyarısı ve kumanda", null, R.drawable.ic_alert, open = false)
@@ -293,23 +290,6 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(weatherCard, ui.divider(), height = ui.dp(1))
         ui.add(weatherCard, weatherRow.view)
         ui.add(settingsBox, weatherCard, topDp = 12)
-        ui.add(weatherScreen, ui.card(padDp = 16, padVDp = 4).also { ui.add(it, cityRow.view) })
-        val wxBottom = ui.horizontal()
-        ui.add(wxBottom, weatherInfo, width = 0, weight = 1f)
-        ui.add(wxBottom, ui.tonal("Güncelle") {
-            if (!Prefs.weatherEnabled(act) || Prefs.weatherLat(act) == null) {
-                act.toast("Önce hava durumunu aç ve şehir seç.")
-            } else {
-                weatherInfo.text = "Alınıyor…"
-                WeatherSync.refresh(act, force = true) { err ->
-                    if (err != null) act.toast(err)
-                    refreshExtras()
-                }
-                rain.reload(force = true)
-            }
-        }, width = Ui.WRAP, leftDp = 8)
-        ui.add(weatherScreen, wxBottom, topDp = 8)
-        ui.add(weatherScreen, rain.view, topDp = 8)
 
         ui.add(alertsBox.content, lostAlert.view)
         ui.add(alertsBox.content, ui.divider(), height = ui.dp(1))
@@ -366,11 +346,10 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         act.showScreen("Hatırlatıcılar", reminders.view)
     }
 
-    /** Hava durumu bölümü: şehir, güncelleme ve yağmur uyarısı. */
+    /** Hava ekranı: başlık, 48 saat, 7 gün, uyarı ayarları. */
     fun openWeather() {
         refreshExtras()
-        rain.reload(force = false)
-        act.showScreen("Hava durumu", weatherScreen)
+        weather.open()
     }
 
     // ---------- Durum başlığı ----------
@@ -722,11 +701,9 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     /** Hava durumu ve uyarı satırları (eski Ayarlar bölümleri). */
     fun refreshExtras() {
         weatherSwitch.toggle.set(Prefs.weatherEnabled(act))
-        cityRow.value.text = Prefs.weatherCityName(act).ifEmpty { "Seçilmedi" }
         weatherRow.value.text = Prefs.weatherCityName(act).ifEmpty { "Şehir seçilmedi" }
         weatherRow.value.visibility = View.VISIBLE
-        weatherInfo.text = WeatherSync.summary(act)
-        rain.refresh()
+        weather.refresh()
         remote.toggle.set(Prefs.remoteControl(act))
         lostAlert.toggle.set(Prefs.lostAlert(act))
         lostQuiet.toggle.set(Prefs.lostQuiet(act))
@@ -1155,7 +1132,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     }
 
     /** Şehir arama penceresi. */
-    private fun pickCity() {
+    fun pickCity() {
         val box = ui.vertical()
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), 0)
         val field = ui.field("Şehir ya da ilçe adı, ör. Muratpaşa")

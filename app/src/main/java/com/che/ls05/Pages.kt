@@ -11,11 +11,17 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.che.ls05.protocol.AlarmSetting
 import com.che.ls05.protocol.HealthLog
 import com.che.ls05.protocol.HealthQuery
 import com.che.ls05.protocol.MergedHealth
+import com.che.ls05.protocol.NextAlarm
+import com.che.ls05.protocol.UteAlarm
 import com.che.ls05.protocol.UteDate
 import com.che.ls05.protocol.WatchType
+import com.che.ls05.protocol.WeatherCodes
+import com.che.ls05.protocol.WeatherForecast
+import com.che.ls05.protocol.WeatherSummary
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -123,6 +129,19 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
     private val quickLabel: TextView = ui.section("Hızlı işlemler")
     private val quickRow: LinearLayout = ui.horizontal()
     private val quickRow2: LinearLayout = ui.horizontal()
+
+    // Hava ve sıradaki alarm
+    private val wxRow: LinearLayout = LinearLayout(act)
+    private val wxGlyph = WeatherGlyphView(act)
+    private val wxTemp: TextView = ui.text("", 28f, R.color.text, bold = true)
+    private val wxCond: TextView = ui.text("", 13f, R.color.text)
+    private val wxRange: TextView = ui.text("", 12f, R.color.text2)
+    private val wxRain: TextView = ui.text("", 12f, R.color.accent_text, bold = true)
+    private val alarmCard: LinearLayout
+    private val alarmTime: TextView = ui.text("", 28f, R.color.text, bold = true)
+    private val alarmLeft: TextView = ui.text("", 13f, R.color.text2)
+    private var wxCache: WeatherForecast? = null
+    private var wxCacheAt = -1L
     private val findLabel: TextView
     private val findTile: LinearLayout
 
@@ -199,10 +218,32 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
         ui.add(quickRow, findTile, width = 0, height = ui.dp(64), weight = 1f)
         ui.add(quickRow, music, width = 0, height = ui.dp(64), weight = 1f, leftDp = 12)
         ui.add(body, quickRow, topDp = 8)
-        val alarmTile = actionTile(R.drawable.ic_alarm, "Alarmlar", filled = false) { act.openAlarms() }
         val reminderTile = actionTile(R.drawable.ic_bell, "Hatırlatıcılar", filled = false) { act.openReminders() }
-        ui.add(quickRow2, alarmTile, width = 0, height = ui.dp(64), weight = 1f)
-        ui.add(quickRow2, reminderTile, width = 0, height = ui.dp(64), weight = 1f, leftDp = 12)
+        ui.add(quickRow2, reminderTile, width = 0, height = ui.dp(64), weight = 1f)
+        ui.add(body, quickRow2, topDp = 12)
+
+        // Hava kartı ve sıradaki alarm kartı
+        val wx = bento("Hava") { act.openWeather() }
+        val wxTop = ui.horizontal()
+        wxTemp.includeFontPadding = false
+        ui.add(wxTop, wxTemp, width = Ui.WRAP)
+        ui.add(wxTop, wxGlyph, width = ui.dp(32), height = ui.dp(32), leftDp = 8)
+        ui.add(wx, wxTop, topDp = 10)
+        wxCond.maxLines = 1
+        wxCond.ellipsize = android.text.TextUtils.TruncateAt.END
+        ui.add(wx, wxCond, topDp = 4)
+        ui.add(wx, wxRange, topDp = 2)
+        wxRain.maxLines = 2
+        wxRain.ellipsize = android.text.TextUtils.TruncateAt.END
+        ui.add(wx, wxRain, topDp = 6)
+        alarmCard = bento("Sıradaki alarm") { act.openAlarms() }
+        alarmTime.includeFontPadding = false
+        ui.add(alarmCard, alarmTime, topDp = 10)
+        ui.add(alarmCard, alarmLeft, topDp = 6)
+        wxRow.orientation = LinearLayout.HORIZONTAL
+        ui.add(wxRow, wx, width = 0, height = Ui.MATCH, weight = 1f)
+        ui.add(wxRow, alarmCard, width = 0, height = Ui.MATCH, weight = 1f, leftDp = 12)
+        ui.add(body, wxRow, topDp = 12)
         ui.add(body, quickRow2, topDp = 12)
     }
 
@@ -263,7 +304,60 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
         quickLabel.visibility = if (active != null) View.VISIBLE else View.GONE
         quickRow.visibility = quickLabel.visibility
         quickRow2.visibility = quickLabel.visibility
+        refreshWeatherAlarm()
         pull.setRefreshing(HealthUi.busy(act))
+    }
+
+    /** Hava kartı (önbellekten) ve sıradaki alarm kartı. */
+    private fun refreshWeatherAlarm() {
+        val at = Prefs.weatherFetchedAt(act)
+        if (at != wxCacheAt) {
+            wxCacheAt = at
+            wxCache = WeatherSync.cached(act)?.takeIf { it.hourly.isNotEmpty() }
+        }
+        val f = wxCache
+        val ready = Prefs.weatherEnabled(act) && Prefs.weatherLat(act) != null && f != null
+        if (!ready || f == null) {
+            wxTemp.text = "—"
+            wxGlyph.visibility = View.GONE
+            wxCond.text = if (!Prefs.weatherEnabled(act) || Prefs.weatherLat(act) == null) "Şehir seç" else "Veri yok"
+            wxRange.text = ""
+            wxRain.text = ""
+        } else {
+            wxGlyph.visibility = View.VISIBLE
+            wxGlyph.set(f.current.wmo, f.current.isDay)
+            wxTemp.text = "${Math.round(f.current.temp)}°"
+            val code = if (f.current.isDay) f.currentCode else WeatherCodes.nightCode(f.currentCode)
+            wxCond.text = WeatherCodes.label(code)
+            val t = f.today
+            wxRange.text = if (t != null) "En yüksek ${Math.round(t.high)}° · en düşük ${Math.round(t.low)}°" else ""
+            wxRain.text = WeatherSummary.sentence(f.hourly, LocalDateTime.now(), Prefs.rainThreshold(act), short = true)
+        }
+        wxRange.visibility = if (wxRange.text.isEmpty()) View.GONE else View.VISIBLE
+        wxRain.visibility = if (wxRain.text.isEmpty()) View.GONE else View.VISIBLE
+
+        // Sıradaki alarm: yalnızca LS05 yuvaları (Band 8 alarmları bandın kendi listesindedir).
+        val active = WatchRegistry.active(act)
+        val show = active != null && active.type != WatchType.BAND8
+        alarmCard.visibility = if (show) View.VISIBLE else View.GONE
+        if (show) {
+            val slots = minOf(WatchManager.caps(act).alarmSlots, UteAlarm.SLOTS)
+            val list = SettingsStore.visibleAlarms(act).filter { it <= slots }
+                .mapNotNull { AlarmSetting.decode(SettingsStore.entry(act, AlarmSetting.key(it)).desired) }
+            val nowMs = System.currentTimeMillis()
+            val zone = java.time.ZoneId.systemDefault()
+            val next = NextAlarm.find(list, nowMs, zone)
+            if (next == null) {
+                alarmTime.text = "Alarm yok"
+                alarmLeft.text = ""
+            } else {
+                val t = Fmt.local(next)
+                alarmTime.text = Fmt.hm(t.hour, t.minute)
+                alarmLeft.text = NextAlarm.remaining(next - nowMs)
+            }
+            alarmLeft.visibility = if (alarmLeft.text.isEmpty()) View.GONE else View.VISIBLE
+            alarmTime.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (next == null) 20f else 28f)
+        }
     }
 
     private fun refreshHero() {

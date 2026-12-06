@@ -390,7 +390,12 @@ class MainActivity : Activity(), WatchHub.Observer {
      * [body] görünümünü başlıklı, geri düğmeli tam ekran sayfa olarak açar. Dönen kaydırma görünümü
      * çağırana konum ayarlamak için verilir. Sayfa kapanınca [body] ayrılır ve yeniden kullanılabilir.
      */
-    fun showScreen(title: String, body: View, onClose: (() -> Unit)? = null): android.widget.ScrollView {
+    fun showScreen(
+        title: String,
+        body: View,
+        onClose: (() -> Unit)? = null,
+        wrap: ((android.widget.ScrollView) -> View)? = null,
+    ): android.widget.ScrollView {
         closeScreen()
         val col = ui.vertical()
         col.setBackgroundColor(ui.color(R.color.bg))
@@ -411,7 +416,7 @@ class MainActivity : Activity(), WatchHub.Observer {
         inner.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(24))
         inner.addView(body, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         val sv = ui.scroll(inner)
-        ui.add(col, sv, height = 0, weight = 1f)
+        ui.add(col, wrap?.invoke(sv) ?: sv, height = 0, weight = 1f)
         screenHost.addView(col, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         screenView = col
         screenBody = inner

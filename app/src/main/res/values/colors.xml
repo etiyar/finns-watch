@@ -37,4 +37,8 @@
     <color name="icon_white">#F3F4F2</color>
     <color name="snack_bg">#26302C</color>
     <color name="snack_text">#FFFFFF</color>
+    <!-- Hava ekranı -->
+    <color name="rain_blue">#2563EB</color>
+    <color name="wx_sun">#F59E0B</color>
+    <color name="wx_cloud">#94A3B8</color>
 </resources>

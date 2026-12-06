@@ -25,4 +25,8 @@
     <color name="switch_off_thumb">#9AA5A1</color>
     <color name="snack_bg">#2A3632</color>
     <color name="snack_text">#F2F5F4</color>
+    <!-- Hava ekranı -->
+    <color name="rain_blue">#60A5FA</color>
+    <color name="wx_sun">#FBBF24</color>
+    <color name="wx_cloud">#7C8A97</color>
 </resources>
