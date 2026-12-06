@@ -4,13 +4,15 @@ import android.os.Handler
 import android.os.Looper
 import com.che.ls05.protocol.FaceConfig
 import com.che.ls05.protocol.FaceFile
+import com.che.ls05.protocol.FaceReplies
 import com.che.ls05.protocol.FaceTransfer
 
 /**
  * Kadran yükleme (kapı 2). Akış Haylou Fun SendPlateTask ile aynı:
  * MTU 247 → 1a 01 (ekran 240x240 mı) → 1a 02 → 4 KB'lık bloklar, her blokta 26 03 04 → 1a 03 00.
  *
- * Kurallar: kullanıcı başlatır, otomatik yeniden deneme yok. Her bekleme 10 sn ile sınırlı.
+ * Kurallar: kullanıcı başlatır. Saat aktarım hatası (kod 1) bildirirse bir kez baştan yeniden denenir;
+ * red (kod 2) ve diğer hatalar yeniden denenmez. Her bekleme 10 sn ile sınırlı.
  * Aktarım sürerken bildirim, ayar ve geçmiş isteği saate gitmez; bildirimler kuyrukta bekler.
  */
 class FaceUpload(private val ble: Ls05Ble, private val onEnd: () -> Unit) {
@@ -22,6 +24,7 @@ class FaceUpload(private val ble: Ls05Ble, private val onEnd: () -> Unit) {
     private var file: FaceFile? = null
     private var serial = 0
     private var startedAt = 0L
+    private var retried = false
 
     var phase = Phase.IDLE
         private set
@@ -44,6 +47,7 @@ class FaceUpload(private val ble: Ls05Ble, private val onEnd: () -> Unit) {
         if (bat == null || bat < MIN_BATTERY) return "Saat pili %$MIN_BATTERY'nin altında (şu an ${bat?.let { "%$it" } ?: "bilinmiyor"}). Şarj edip tekrar dene."
         file = face
         transfer = null
+        retried = false
         startedAt = System.currentTimeMillis()
         ble.quietFace = true
         report(Phase.MTU, 0, "Bağlantı hazırlanıyor…")
@@ -126,9 +130,30 @@ class FaceUpload(private val ble: Ls05Ble, private val onEnd: () -> Unit) {
                 WatchHub.log("Kadran yükleme TAMAM ($sec sn, ${t.total} paket).")
                 end()
             }
-            is FaceTransfer.Step.Fail -> fail("${step.reason} Yükleme durdu; otomatik yeniden denenmez.")
+            is FaceTransfer.Step.Fail ->
+                if (step.code == FaceReplies.TRANSFER_ERROR && !retried) retry(step.reason)
+                else fail("${step.reason} Yükleme durdu.")
             FaceTransfer.Step.Ignore -> Unit
         }
+    }
+
+    /** Kod 1'de tek yeniden deneme: aynı dosya, 1a 01'den baştan. */
+    private fun retry(reason: String) {
+        retried = true
+        val f = file ?: return fail(reason)
+        val s = ++serial
+        transfer = null
+        report(Phase.MTU, 0, "Aktarım kesildi, yeniden deneniyor…")
+        WatchHub.log("Kadran yükleme: $reason 3 sn sonra bir kez yeniden deneniyor.")
+        main.postDelayed({
+            if (serial != s || phase != Phase.MTU || file !== f) return@postDelayed
+            if (!ble.isReady) {
+                fail("$reason Bağlantı hazır değil, yeniden deneme yapılamadı.")
+                return@postDelayed
+            }
+            startedAt = System.currentTimeMillis()
+            askConfig()
+        }, 3_000)
     }
 
     private fun send(from: Int, to: Int) {

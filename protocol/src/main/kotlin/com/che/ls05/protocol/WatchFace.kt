@@ -118,7 +118,12 @@ class FaceFile private constructor(
         const val TABLE = 0x18
         const val ENTRY = 24
         /** Hello Haylou'nun LS05 sınırı (0x120000). */
-        const val MAX_SIZE = 1_179_648
+        /**
+         * LS05'in kabul ettiği en büyük kadran (bayt). Cihazda: 1.045.138 ve 1.008.718 bayt kabul edildi,
+         * 1.161.494 bayt reddedildi (6 Ara 2026). 1a 01 yanıtının sonundaki `00 00 10 00 00` bu sınır
+         * (0x100000) da olabilir, 4096 baytlık blok boyu da; doğrulanmadı. Sınır güvenli tarafta tutuldu.
+         */
+        const val MAX_SIZE = 1_048_576
 
         private fun u16(b: ByteArray, o: Int) = (b[o].toInt() and 0xFF) or ((b[o + 1].toInt() and 0xFF) shl 8)
         private fun u32(b: ByteArray, o: Int): Long =
@@ -249,6 +254,38 @@ object FaceMatch {
     }
 }
 
+/** Kadran yükleme yanıtlarının log açıklamaları (1a xx; 26 03 xx de aynı). */
+object FaceReplies {
+    /** Kod 1: aktarım hatası (cihazda telefon şarjdayken görüldü, ikinci denemede geçti). Bir kez yeniden denenir. */
+    const val TRANSFER_ERROR = 1
+    /** Kod 2: saat dosyayı reddetti (cihazda 1 MB'ı aşan dosyada görüldü). Yeniden denenmez. */
+    const val REJECTED = 2
+
+    fun describe(v: ByteArray): String? {
+        if (v.size < 2) return null
+        val b0 = v[0].toInt() and 0xFF
+        if (b0 != 0x1a && b0 != 0x26) return null
+        fun u(i: Int) = v[i].toInt() and 0xFF
+        return when (u(1)) {
+            0x01 -> FaceConfig.parse(v)?.let { r ->
+                val id = if (r.builtin) "yerleşik kadran" else "kadran kimliği ${r.id}"
+                "Kadran yapılandırma yanıtı: $id, ekran ${r.width}x${r.height}"
+            } ?: "Kadran yapılandırma yanıtı (kısa)"
+            0x02 -> "Kadran yükleme başlatıldı"
+            0x03 -> when {
+                v.size < 3 -> "Kadran yükleme yanıtı (kısa)"
+                u(2) == 0x00 -> "Kadran saatte kaydedildi"
+                u(2) == 0x04 -> "Blok onaylandı"
+                u(2) == 0x03 && v.size >= 5 -> "Saat ${(u(3) shl 8) or u(4)}. paketten yeniden gönderim istedi"
+                u(2) == TRANSFER_ERROR -> "Saat aktarım hatası bildirdi (kod 1)"
+                u(2) == REJECTED -> "Saat dosyayı reddetti (kod 2)"
+                else -> "Kadran yükleme yanıtı, kod ${u(2)}"
+            }
+            else -> null
+        }
+    }
+}
+
 /** Aktarım durum makinesi. BLE'den bağımsız; uygulama yazar, saat yanıtını [onReply] ile verir. */
 class FaceTransfer(file: ByteArray, packetSize: Int) {
 
@@ -348,7 +385,14 @@ class FaceTransfer(file: ByteArray, packetSize: Int) {
                 finishing = false
                 Step.Send(idx, blockEnd(idx))
             }
-            else -> Step.Fail(code, if (code == 2) "Saat dosyayı reddetti (kod 2)." else "Saat hata bildirdi (kod $code).")
+            else -> Step.Fail(
+                code,
+                when (code) {
+                    FaceReplies.REJECTED -> "Saat dosyayı reddetti (kod 2). Dosya ${FaceFile.MAX_SIZE / 1024} KB sınırını aşıyor ya da bozuk olabilir."
+                    FaceReplies.TRANSFER_ERROR -> "Saat aktarım hatası bildirdi (kod 1)."
+                    else -> "Saat hata bildirdi (kod $code)."
+                },
+            )
         }
     }
 

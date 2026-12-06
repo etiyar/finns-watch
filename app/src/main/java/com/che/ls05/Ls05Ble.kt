@@ -17,6 +17,7 @@ import android.os.Looper
 import com.che.ls05.protocol.Hex
 import com.che.ls05.protocol.NotificationPacketizer
 import com.che.ls05.protocol.UteCommand
+import com.che.ls05.protocol.FaceReplies
 import com.che.ls05.protocol.UteFrame
 import com.che.ls05.protocol.UteParser
 import com.che.ls05.protocol.UteUuids
@@ -498,6 +499,7 @@ class Ls05Ble(private val context: Context, private val listener: Listener) {
             is UteFrame.MusicStateAck -> log("   = Müzik durumu saat tarafından alındı")
             is UteFrame.ProfileAck -> log("   = Profil paketi saat tarafından alındı")
             is UteFrame.CallStopAck -> log("   = Arama durdurma saat tarafından alındı")
+            is UteFrame.FaceReply -> log("   = ${FaceReplies.describe(frame.bytes) ?: "Kadran yanıtı"}")
             is UteFrame.Echo -> Unit
             is UteFrame.StatusSignal -> Unit
             is UteFrame.Unknown -> log("   = Bilinmeyen çerçeve, yorumlanmadı")

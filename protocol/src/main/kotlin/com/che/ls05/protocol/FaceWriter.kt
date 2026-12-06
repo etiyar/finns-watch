@@ -31,7 +31,7 @@ class FaceSprite(
 object FaceWriter {
 
     const val SCREEN = 240
-    const val MAX_SIZE = 1_179_648
+    const val MAX_SIZE = FaceFile.MAX_SIZE
 
     /** Bizim ürettiğimiz dosyalarda izin verilen türler ve kare sayıları. */
     val FRAMES: Map<Int, Int> = mapOf(
