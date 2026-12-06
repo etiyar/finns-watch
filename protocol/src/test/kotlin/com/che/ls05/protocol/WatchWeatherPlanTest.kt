@@ -52,7 +52,7 @@ class WatchWeatherPlanTest {
         assertEquals(UteWeather.SUNNY, w.days[0].code)
         assertEquals(7, w.current)
         assertEquals(10, w.days[0].high)
-        assertEquals(UteWeather.CLOUDY, w.days[1].code)
+        assertEquals(UteWeather.SUNNY, w.days[1].code)
         assertEquals(UteWeather.SUNNY, WatchWeatherPlan.select(f, day.atTime(23, 59))!!.days[0].code)
     }
 
