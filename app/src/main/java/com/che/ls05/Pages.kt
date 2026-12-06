@@ -122,6 +122,7 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
     // Hızlı işlemler
     private val quickLabel: TextView = ui.section("Hızlı işlemler")
     private val quickRow: LinearLayout = ui.horizontal()
+    private val quickRow2: LinearLayout = ui.horizontal()
     private val findLabel: TextView
     private val findTile: LinearLayout
 
@@ -198,6 +199,11 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
         ui.add(quickRow, findTile, width = 0, height = ui.dp(64), weight = 1f)
         ui.add(quickRow, music, width = 0, height = ui.dp(64), weight = 1f, leftDp = 12)
         ui.add(body, quickRow, topDp = 8)
+        val alarmTile = actionTile(R.drawable.ic_alarm, "Alarmlar", filled = false) { act.openAlarms() }
+        val reminderTile = actionTile(R.drawable.ic_bell, "Hatırlatıcılar", filled = false) { act.openReminders() }
+        ui.add(quickRow2, alarmTile, width = 0, height = ui.dp(64), weight = 1f)
+        ui.add(quickRow2, reminderTile, width = 0, height = ui.dp(64), weight = 1f, leftDp = 12)
+        ui.add(body, quickRow2, topDp = 12)
     }
 
     private fun bento(title: String, onClick: () -> Unit): LinearLayout {
@@ -256,6 +262,7 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
         findTile.visibility = if (active != null && caps.findWatch) View.VISIBLE else View.GONE
         quickLabel.visibility = if (active != null) View.VISIBLE else View.GONE
         quickRow.visibility = quickLabel.visibility
+        quickRow2.visibility = quickLabel.visibility
         pull.setRefreshing(HealthUi.busy(act))
     }
 

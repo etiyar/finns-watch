@@ -30,17 +30,14 @@ class NotifyRulesScreen(private val act: MainActivity) {
 
     private val ui = act.ui
     private var set: NotifyRuleSet = Prefs.notifyRules(act)
-    private val box: LinearLayout = ui.dialogBox()
+    private val box: LinearLayout = ui.vertical()
+    private var quietHeader: android.view.View? = null
 
-    fun show() {
+    /** Tam ekran sayfa olarak açar. [toQuiet]: Sessiz saatler bölümüne kaydırır. */
+    fun show(toQuiet: Boolean = false) {
         render()
-        val d = AlertDialog.Builder(act)
-            .setTitle("Bildirim kuralları")
-            .setView(ui.scroll(box))
-            .setPositiveButton("Kapat", null)
-            .create()
-        act.track(d)
-        d.show()
+        val sv = act.showScreen("Bildirim kuralları", box) { act.watch.notify.refresh() }
+        if (toQuiet) sv.post { quietHeader?.let { sv.scrollTo(0, box.top + it.top) } }
     }
 
     private fun save(newSet: NotifyRuleSet) {
@@ -54,7 +51,7 @@ class NotifyRulesScreen(private val act: MainActivity) {
 
     private fun render() {
         box.removeAllViews()
-        ui.add(box, ui.caption("Kurallar iki saate de uygulanır. En çok alanı dolu olan kural geçerlidir. Kural yoksa bildirim iletilir."), topDp = Style.GAP_DP)
+        ui.add(box, ui.caption("Kurallar iki saate de uygulanır. Daha ayrıntılı kural önce uygulanır. Kural yoksa bildirim iletilir."), topDp = Style.GAP_DP)
         ui.add(box, ui.section("Kurallar"), topDp = Style.GAP_DP)
         val list = ui.card(padDp = 12, padVDp = 4)
         if (set.rules.isEmpty()) ui.add(list, ui.caption("Henüz kural yok."), topDp = Style.GAP_DP)
@@ -65,7 +62,10 @@ class NotifyRulesScreen(private val act: MainActivity) {
         ui.add(box, list, topDp = Style.GAP_DP)
         ui.add(box, ui.tonal("Kural ekle") { editRule(null) }, topDp = Style.GAP_DP, width = Ui.WRAP)
 
-        ui.add(box, ui.section("Sessiz saatler"), topDp = Style.SECTION_GAP_DP)
+        val qh = ui.section("Sessiz saatler")
+        quietHeader = qh
+        ui.add(box, qh, topDp = Style.SECTION_GAP_DP)
+        ui.add(box, ui.caption("Bu saatlerde bildirimler saate hiç gönderilmez. Saatin kendi Rahatsız etme ayarı ayrıdır: Saat > Ayarlar."), topDp = Style.GAP_DP)
         val q = set.quiet
         val quiet = ui.card(padDp = 12, padVDp = 4)
         ui.add(quiet, ui.switchRow("Sessiz saatler", "Bu aralıklarda istisnalar dışındaki bildirimler saate gitmez.", q.enabled) {
