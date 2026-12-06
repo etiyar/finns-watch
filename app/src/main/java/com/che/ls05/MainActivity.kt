@@ -60,6 +60,12 @@ class MainActivity : Activity(), WatchHub.Observer {
     private val dialogs = ArrayList<Dialog>()
     private var tab = 0
 
+    /** Tam ekran alt sayfa (alarmlar, hatırlatıcılar, kurallar...): sayfaların üstünde, alt menünün üstünde durur. */
+    private lateinit var screenHost: FrameLayout
+    private var screenView: View? = null
+    private var screenBody: LinearLayout? = null
+    private var screenOnClose: (() -> Unit)? = null
+
     /**
      * Tema seçimi (API 26-30): kaynaklar seçilmeden önce gece bayrağı zorlanır.
      * API 31 ve üstünde seçimi sistem saklar ve uygular (UiModeManager.setApplicationNightMode).
@@ -291,6 +297,7 @@ class MainActivity : Activity(), WatchHub.Observer {
         settings = SettingsPage(this)
         pages = listOf(home, health, watch, settings)
         val content = FrameLayout(this)
+        screenHost = content
         pages.forEach { content.addView(it.view, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH)) }
         ui.add(root, content, height = 0, weight = 1f)
 
@@ -341,6 +348,7 @@ class MainActivity : Activity(), WatchHub.Observer {
     }
 
     fun selectTab(i: Int) {
+        closeScreen()
         tab = i
         pages.forEachIndexed { k, p -> p.view.visibility = if (k == i) View.VISIBLE else View.GONE }
         tabs.forEachIndexed { k, t -> ui.setTab(t, k == i) }
@@ -355,8 +363,82 @@ class MainActivity : Activity(), WatchHub.Observer {
 
     /** Saat sekmesini belirli bölümle açar (Ana > Galeriyi aç). */
     fun openWatchSection(section: Int) {
+        when (section) {
+            WatchPage.ALARMS -> { openAlarms(); return }
+            WatchPage.REMINDERS -> { openReminders(); return }
+        }
         selectTab(2)
         watch.select(section)
+    }
+
+    /** Alarmlar tam ekran sayfası (her sekmeden). */
+    fun openAlarms() = watch.openAlarms()
+
+    /** Hatırlatıcılar tam ekran sayfası (her sekmeden). */
+    fun openReminders() = watch.openReminders()
+
+    /** Saat sekmesi > Ayarlar. */
+    fun openWatchSettings() = openWatchSection(WatchPage.SETTINGS)
+
+    /** Saat sekmesi > Bildirimler. */
+    fun openWatchNotifications() = openWatchSection(WatchPage.NOTIFY)
+
+    /** Hava durumu bölümü (şehir, güncelleme, yağmur uyarısı) tam ekran sayfası. */
+    fun openWeather() = watch.openWeather()
+
+    /**
+     * [body] görünümünü başlıklı, geri düğmeli tam ekran sayfa olarak açar. Dönen kaydırma görünümü
+     * çağırana konum ayarlamak için verilir. Sayfa kapanınca [body] ayrılır ve yeniden kullanılabilir.
+     */
+    fun showScreen(title: String, body: View, onClose: (() -> Unit)? = null): android.widget.ScrollView {
+        closeScreen()
+        val col = ui.vertical()
+        col.setBackgroundColor(ui.color(R.color.bg))
+        col.isClickable = true
+        val head = ui.horizontal()
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), 0)
+        val back = ui.circleButton(R.drawable.ic_chevron, "Geri") { closeScreen() }
+        back.rotation = 180f
+        head.addView(back, LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)))
+        val t = ui.text(title, 20f, R.color.text, bold = true)
+        t.includeFontPadding = false
+        t.maxLines = 1
+        t.ellipsize = android.text.TextUtils.TruncateAt.END
+        ui.add(head, t, width = 0, weight = 1f, leftDp = 12)
+        col.addView(head, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        val inner = ui.vertical()
+        inner.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(24))
+        inner.addView(body, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        val sv = ui.scroll(inner)
+        ui.add(col, sv, height = 0, weight = 1f)
+        screenHost.addView(col, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        screenView = col
+        screenBody = inner
+        screenOnClose = onClose
+        Motion.fadeIn(col)
+        return sv
+    }
+
+    fun closeScreen() {
+        val v = screenView ?: return
+        val onClose = screenOnClose
+        screenView = null
+        screenOnClose = null
+        screenBody?.removeAllViews()
+        screenBody = null
+        screenHost.removeView(v)
+        onClose?.invoke()
+    }
+
+    @Deprecated("Framework Activity API")
+    override fun onBackPressed() {
+        if (screenView != null) {
+            closeScreen()
+            return
+        }
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     private fun refreshAll() {

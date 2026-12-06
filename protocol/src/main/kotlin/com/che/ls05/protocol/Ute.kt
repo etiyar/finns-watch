@@ -404,12 +404,20 @@ sealed class UteFrame {
      */
     data class StatusSignal(val value: Int) : UteFrame()
 
+    /**
+     * 1a xx (ya da 26 03 xx): kadran yükleme yanıtları. Anlamları [FaceReplies.describe] içinde.
+     * Yükleme akışı aynı paketi FaceUpload üzerinden ayrıca işler; bu tür yalnızca okunur log içindir.
+     */
+    data class FaceReply(val bytes: ByteArray) : UteFrame()
+
     /** Tanınan ama anlamı önemsiz yanıtlar (ör. 18 01, 1d 02, 25 …, 01 …). */
     data class Echo(val bytes: ByteArray) : UteFrame()
     data class Unknown(val bytes: ByteArray) : UteFrame()
 }
 
 object UteParser {
+    private val FACE_SUBS = setOf(0x01.toByte(), 0x02.toByte(), 0x03.toByte())
+
     fun parse(data: ByteArray): UteFrame {
         if (data.isEmpty()) return UteFrame.Unknown(data)
         return when (data[0]) {
@@ -463,6 +471,9 @@ object UteParser {
                 else UteFrame.Unknown(data)
 
             0x01.toByte(), 0x25.toByte() -> UteFrame.Echo(data)
+
+            0x1A.toByte() ->
+                if (data.size >= 2 && data[1] in FACE_SUBS) UteFrame.FaceReply(data) else UteFrame.Unknown(data)
 
             0x12.toByte() -> when {
                 data.size < 2 -> UteFrame.Unknown(data)
