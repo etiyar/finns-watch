@@ -99,8 +99,8 @@ object NextAlarm {
 
     /** "9 sa 20 dk sonra", "45 dk sonra", "1 gün 3 sa sonra", "1 dk'dan az". */
     fun remaining(diffMs: Long): String {
-        val mins = (diffMs.coerceAtLeast(0L) + 59_999L) / 60_000L
-        if (mins < 1L) return "1 dk'dan az"
+        if (diffMs < 60_000L) return "1 dk'dan az"
+        val mins = (diffMs + 59_999L) / 60_000L
         val d = mins / (24 * 60)
         val h = (mins / 60) % 24
         val m = mins % 60

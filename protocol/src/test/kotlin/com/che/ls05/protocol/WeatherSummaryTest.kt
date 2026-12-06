@@ -13,7 +13,7 @@ class WeatherSummaryTest {
 
     private fun hours(rainy: Set<Int>, prob: Int = 80): List<WxHour> = (0 until 48).map { i ->
         val t = day.atStartOfDay().plusHours(i.toLong())
-        WxHour(t, 10.0, if (i in rainy) prob else 5, 0.0, if (i in rainy) 61 else 3, true)
+        WxHour(t, 10.0, if (i in rainy) prob else 5, 0.0, if (i in rainy && prob >= 50) 61 else 3, true)
     }
 
     @Test
