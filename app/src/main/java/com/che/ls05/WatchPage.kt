@@ -19,16 +19,18 @@ import com.che.ls05.protocol.UteProfile
 import com.che.ls05.protocol.WatchType
 
 // =====================================================================
-// 3. Saat: Kadranlar / Alarmlar / Bildirimler / Hatırlatıcılar ve altta Saat ayarları
+// 3. Saat: üstte durum başlığı; Kadranlar / Bildirimler / Ayarlar. Alarmlar, Hatırlatıcılar ve Hava durumu tam ekran sayfadır
 // =====================================================================
 
 class WatchPage(act: MainActivity) : Page(act, "Saat") {
 
     companion object {
         const val FACES = 0
-        const val ALARMS = 1
-        const val NOTIFY = 2
-        const val REMINDERS = 3
+        const val NOTIFY = 1
+        const val SETTINGS = 2
+        /** Eski bölüm numaraları: artık sekme değil, MainActivity.openWatchSection bunları tam ekran sayfaya yönlendirir. */
+        const val ALARMS = 100
+        const val REMINDERS = 101
         private const val FACES_SHOWN = 6
         private const val LAST_SEEN_INFO = "Bağlantı beklenmedik koparsa telefonun konumu kaydedilir. Yalnızca son kayıt tutulur."
     }
@@ -47,6 +49,15 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val sections = ArrayList<LinearLayout>()
     private val addFace: View
     private var initDone = false
+
+    // Üst durum başlığı
+    private val headName: TextView = ui.text("", 16f, R.color.text, bold = true)
+    private val headDot = View(act)
+    private val headStatus: TextView = ui.text("", 13f, R.color.accent_text, bold = true)
+    private val headFace: TextView = ui.caption("")
+    /** Saat pili için ayrılmış yer; pil gösterilene kadar gizli. */
+    private val headBattery: TextView = ui.text("", 14f, R.color.text2, bold = true)
+    private val headCard: LinearLayout = ui.card(padDp = 14)
 
     // Kadran klasörü çubuğu
     private val folderBox: LinearLayout = ui.vertical()
@@ -95,12 +106,14 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val dndBlock: LinearLayout = ui.vertical()
     private val bandDndRow: LinearLayout = ui.horizontal()
     private var lastDndNowAt = 0L
-    private val findRow: LinearLayout
-    private val findTitle: TextView
-    private val findSub: TextView
-    private val findButton: Button = ui.tonal("Titret") { toggleFind() }
     private val band8Idle = Band8IdleCard(act)
     private val settingsCard: LinearLayout = ui.card(padDp = 16, padVDp = 4)
+    private val settingsBox: LinearLayout = ui.vertical()
+    private val infoName: TextView = ui.text("", 15f, R.color.text2)
+    private val infoType: TextView = ui.text("", 15f, R.color.text2)
+    private val infoState: TextView = ui.text("", 15f, R.color.text2)
+    private val infoSync: TextView = ui.text("", 15f, R.color.text2)
+    private val infoCard: LinearLayout = ui.card(padDp = 16, padVDp = 4)
 
     // Ekran ve profil (LS05)
     private val profileBox = ui.collapsible("Ekran ve profil", "Ekran süresi, bilek, adım hedefi", R.drawable.ic_user, open = false)
@@ -114,10 +127,10 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
     private val profileSend: Button = ui.tonal("Saate gönder") { sendProfileFirstTime() }
     private val profileRetry: Button = ui.tonal("Yeniden gönder") { SettingsStore.retry(act, ProfileSetting.KEY) }
 
-    // Hava durumu (LS05)
-    private val weatherBox = ui.collapsible("Hava durumu", null, R.drawable.ic_weather, open = false)
+    // Hava durumu: Ayarlar'da anahtar ve satır; ayrıntılar tam ekran sayfada.
+    private val weatherScreen: LinearLayout = ui.vertical()
     private val weatherSwitch: SwitchRow = ui.switchRow(
-        "Hava durumunu saate gönder",
+        "Havayı saate gönder",
         "Open-Meteo'dan saatte bir alınır. Yalnızca açıkken internete çıkılır.",
         Prefs.weatherEnabled(act),
     ) { on ->
@@ -126,6 +139,8 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         RainAlerts.reschedule(act)
         refreshExtras()
     }
+    private val weatherRow: NavRow = ui.navRow(R.drawable.ic_weather, "Hava durumu", "Şehir, güncelleme, yağmur uyarısı", "") { openWeather() }
+    private val weatherCard: LinearLayout = ui.card(padDp = 16, padVDp = 4)
     private val cityRow: NavRow = ui.navRow(null, "Şehir", null, "") { pickCity() }
     private val weatherInfo: TextView = ui.caption("")
     private val rain = RainSection(act)
@@ -194,10 +209,12 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(addBar, folderPick, width = Ui.WRAP, leftDp = 8)
         addFace = addBar
         ui.add(body, ui.header("Saat", addBar))
+        buildHeadCard()
+        ui.add(body, headCard, topDp = 12)
 
         // Bölüm kapsülleri: yatay kaydırılır.
         val chipRow = ui.horizontal()
-        listOf("Kadranlar", "Alarmlar", "Bildirimler", "Hatırlatıcılar").forEachIndexed { i, n ->
+        listOf("Kadranlar", "Bildirimler", "Ayarlar").forEachIndexed { i, n ->
             val c = ui.chip(n) { select(i) }
             chips += c
             ui.add(chipRow, c, width = Ui.WRAP, leftDp = if (i == 0) 0 else 8)
@@ -221,13 +238,11 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         buildFaces()
         buildAlarms()
         sections += facesBox
-        sections += alarmsBox
         sections += notify.view
-        sections += reminders.view
+        sections += settingsBox
         sections.forEach { ui.add(body, it, topDp = 14) }
 
         // Saat ayarları: her bölümün altında.
-        ui.add(body, ui.section("Saat ayarları"), topDp = 24)
         val dndRow = ui.horizontal()
         dndRow.minimumHeight = ui.dp(56)
         ui.icon(R.drawable.ic_moon, R.color.text2)?.let { ui.addLeading(dndRow, it, 24, 16) }
@@ -242,6 +257,7 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         dndRow.isClickable = true
         dndRow.setOnClickListener { editDnd() }
         ui.add(dndBlock, dndRow)
+        ui.add(dndBlock, ui.caption("Saatin kendi sessiz saatleri: bu aralıkta saatin kendisi sessiz kalır. Bildirimlerin saate hiç gönderilmemesi ayrıdır: Bildirimler > Sessiz saatler."), topDp = 2)
         val dndStatus = ui.statusLine()
         ui.add(dndBlock, dndStatus.view)
         val dndRetry = ui.tonal("Yeniden gönder") { SettingsStore.retry(act, DndSetting.KEY) }
@@ -254,22 +270,9 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(dndBlock, ui.space(), height = ui.dp(8))
         dnd = SettingViews(dndMain, ui.caption(""), dndToggle, dndStatus, dndRetry)
 
-        findRow = ui.horizontal()
-        findRow.minimumHeight = ui.dp(56)
-        ui.icon(R.drawable.ic_find, R.color.text2)?.let { ui.addLeading(findRow, it, 24, 16) }
-        val findTexts = ui.vertical()
-        findTitle = ui.text("Saati bul", 15f)
-        findSub = ui.caption("")
-        ui.add(findTexts, findTitle)
-        ui.add(findTexts, findSub, topDp = 2)
-        ui.add(findRow, findTexts, width = 0, weight = 1f)
-        ui.add(findRow, findButton, width = Ui.WRAP, leftDp = 12)
-
         ui.add(settingsCard, dndBlock)
-        ui.add(settingsCard, ui.divider(), height = ui.dp(1))
-        ui.add(settingsCard, findRow)
         ui.add(settingsCard, band8Idle.view)
-        ui.add(body, settingsCard, topDp = 8)
+        ui.add(settingsBox, settingsCard)
 
         ui.add(profileBox.content, screenRow.view)
         ui.add(profileBox.content, ui.divider(), height = ui.dp(1))
@@ -282,11 +285,13 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(profileBox.content, profileSend, topDp = 10, width = Ui.WRAP)
         profileRetry.visibility = View.GONE
         ui.add(profileBox.content, profileRetry, topDp = 10, width = Ui.WRAP)
-        ui.add(body, profileBox.view, topDp = 12)
+        ui.add(settingsBox, profileBox.view, topDp = 12)
 
-        ui.add(weatherBox.content, weatherSwitch.view)
-        ui.add(weatherBox.content, ui.divider(), height = ui.dp(1))
-        ui.add(weatherBox.content, cityRow.view)
+        ui.add(weatherCard, weatherSwitch.view)
+        ui.add(weatherCard, ui.divider(), height = ui.dp(1))
+        ui.add(weatherCard, weatherRow.view)
+        ui.add(settingsBox, weatherCard, topDp = 12)
+        ui.add(weatherScreen, ui.card(padDp = 16, padVDp = 4).also { ui.add(it, cityRow.view) })
         val wxBottom = ui.horizontal()
         ui.add(wxBottom, weatherInfo, width = 0, weight = 1f)
         ui.add(wxBottom, ui.tonal("Güncelle") {
@@ -301,9 +306,8 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
                 rain.reload(force = true)
             }
         }, width = Ui.WRAP, leftDp = 8)
-        ui.add(weatherBox.content, wxBottom, topDp = 4)
-        ui.add(weatherBox.content, rain.view, topDp = 8)
-        ui.add(body, weatherBox.view, topDp = 12)
+        ui.add(weatherScreen, wxBottom, topDp = 8)
+        ui.add(weatherScreen, rain.view, topDp = 8)
 
         ui.add(alertsBox.content, lostAlert.view)
         ui.add(alertsBox.content, ui.divider(), height = ui.dp(1))
@@ -313,7 +317,18 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         ui.add(alertsBox.content, lastSeenBox)
         ui.add(alertsBox.content, ui.divider(), height = ui.dp(1))
         ui.add(alertsBox.content, remote.view)
-        ui.add(body, alertsBox.view, topDp = 12)
+        ui.add(settingsBox, alertsBox.view, topDp = 12)
+
+        // Saat bilgisi
+        ui.add(infoCard, ui.row("Saat", trailing = infoName))
+        ui.add(infoCard, ui.divider(), height = ui.dp(1))
+        ui.add(infoCard, ui.row("Model", trailing = infoType))
+        ui.add(infoCard, ui.divider(), height = ui.dp(1))
+        ui.add(infoCard, ui.row("Bağlantı", trailing = infoState))
+        ui.add(infoCard, ui.divider(), height = ui.dp(1))
+        ui.add(infoCard, ui.row("Son eşitleme", trailing = infoSync))
+        ui.add(settingsBox, ui.section("Saat bilgisi"), topDp = 20)
+        ui.add(settingsBox, infoCard, topDp = 8)
 
         select(FACES)
         initDone = true
@@ -331,8 +346,89 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         when (section) {
             FACES -> { refreshFaces(); if (initDone) autoScan() }
             NOTIFY -> notify.refresh()
-            REMINDERS -> reminders.render()
+            SETTINGS -> refresh()
         }
+    }
+
+    // ---------- Tam ekran sayfalar ----------
+
+    /** Alarmlar (her sekmeden açılır). */
+    fun openAlarms() {
+        refresh()
+        act.showScreen("Alarmlar", alarmsBox)
+    }
+
+    /** Hatırlatıcılar (her sekmeden açılır). */
+    fun openReminders() {
+        reminders.render()
+        act.showScreen("Hatırlatıcılar", reminders.view)
+    }
+
+    /** Hava durumu bölümü: şehir, güncelleme ve yağmur uyarısı. */
+    fun openWeather() {
+        refreshExtras()
+        rain.reload(force = false)
+        act.showScreen("Hava durumu", weatherScreen)
+    }
+
+    // ---------- Durum başlığı ----------
+
+    private fun buildHeadCard() {
+        val row = ui.horizontal()
+        row.gravity = Gravity.CENTER_VERTICAL
+        val col = ui.vertical()
+        headName.maxLines = 1
+        headName.ellipsize = android.text.TextUtils.TruncateAt.END
+        ui.add(col, headName)
+        val st = ui.horizontal()
+        st.gravity = Gravity.CENTER_VERTICAL
+        st.addView(headDot, LinearLayout.LayoutParams(ui.dp(8), ui.dp(8)))
+        ui.add(st, headStatus, width = 0, weight = 1f, leftDp = 6)
+        ui.add(col, st, topDp = 4)
+        headFace.maxLines = 1
+        headFace.ellipsize = android.text.TextUtils.TruncateAt.END
+        ui.add(col, headFace, topDp = 2)
+        ui.add(row, col, width = 0, weight = 1f)
+        headBattery.visibility = View.GONE // pil gösterimi sonraki sürümde
+        ui.add(row, headBattery, width = Ui.WRAP, leftDp = 12)
+        ui.add(headCard, row)
+    }
+
+    private fun refreshHead() {
+        val w = WatchRegistry.active(act)
+        if (w == null) {
+            headName.text = "Saat eklenmedi"
+            headStatus.text = "Ayarlar > Saatlerim ile ekle"
+            headStatus.setTextColor(ui.color(R.color.text2))
+            headDot.background = ui.round(ui.color(R.color.text2), 4)
+            headFace.visibility = View.GONE
+            return
+        }
+        headName.text = w.name
+        val (text, colorId) = when {
+            WatchHub.ready -> "Bağlı" to R.color.accent_text
+            WatchHub.status.endsWith("…") -> WatchHub.status to R.color.text2
+            else -> "Bağlı değil" to R.color.warning
+        }
+        headStatus.text = text
+        headStatus.setTextColor(ui.color(colorId))
+        headDot.background = ui.round(ui.color(if (colorId == R.color.accent_text) R.color.accent else colorId), 4)
+        val face = if (w.type == WatchType.BAND8) {
+            Band8Faces.faces?.firstOrNull { it.active }?.name?.ifBlank { null }
+        } else {
+            FaceLibrary.get(act, Prefs.currentFace(act))?.name
+        }
+        headFace.text = if (face == null) "Kadran bilinmiyor" else "Kadran: $face"
+        headFace.visibility = View.VISIBLE
+    }
+
+    private fun refreshInfo() {
+        val w = WatchRegistry.active(act)
+        infoName.text = w?.name ?: "—"
+        infoType.text = w?.type?.label ?: "—"
+        infoState.text = if (WatchHub.ready) "Bağlı" else "Bağlı değil"
+        val last = Prefs.lastSync(act)
+        infoSync.text = if (last == 0L) "Henüz eşitlenmedi" else Fmt.ago(last)
     }
 
     // ---------- Kadranlar ----------
@@ -590,17 +686,15 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
             SyncPhase.IDLE, SyncPhase.CONFIRMED -> if (d.enabled) View.VISIBLE else View.GONE
             else -> View.VISIBLE
         }
-        show(findRow, caps.findWatch && active != null)
-        findTitle.text = if (band) "Bandı bul" else "Saati bul"
-        val finding = WatchHub.ready && WatchHub.service?.finding == true
-        findButton.text = if (finding) "Durdur" else "Titret"
-        findSub.text = if (finding) "Titriyor. Durdur'a bas; 30 sn sonra kendiliğinden durdurulur." else "30 sn titrer."
+        refreshHead()
+        refreshInfo()
         show(band8Idle.view, band)
         if (band) band8Idle.refresh()
         show(profileBox.view, caps.profile && active != null)
         // Yağmur uyarısı saatin hava özelliğine bağlı değildir; kutu her etkin saatte görünür.
-        show(weatherBox.view, active != null)
+        show(weatherCard, active != null)
         show(weatherSwitch.view, caps.weather)
+        weatherCard.getChildAt(1)?.visibility = if (caps.weather) View.VISIBLE else View.GONE
         show(remote.view, caps.musicRemote || caps.findPhone)
         show(settingsCard, active != null)
         refreshProfile()
@@ -621,23 +715,14 @@ class WatchPage(act: MainActivity) : Page(act, "Saat") {
         act.toast(err ?: if (on) "Rahatsız etme açılıyor." else "Rahatsız etme kapatılıyor.")
     }
 
-    /** Titret: sürekli titreşim (en çok 30 sn); Durdur: titreşimi keser. */
-    private fun toggleFind() {
-        val s = WatchHub.service
-        if (s != null && s.finding) {
-            s.stopFind("kullanıcı durdurdu")
-            return
-        }
-        val ready = act.readyService() ?: return
-        if (!ready.startFind()) act.toast("Saatte arama ekranı açık; şimdi titretilemez.")
-    }
-
     private fun faceOnWatch(): String = currentFace(FaceLibrary.list(act))
 
     /** Hava durumu ve uyarı satırları (eski Ayarlar bölümleri). */
     fun refreshExtras() {
         weatherSwitch.toggle.set(Prefs.weatherEnabled(act))
         cityRow.value.text = Prefs.weatherCityName(act).ifEmpty { "Seçilmedi" }
+        weatherRow.value.text = Prefs.weatherCityName(act).ifEmpty { "Şehir seçilmedi" }
+        weatherRow.value.visibility = View.VISIBLE
         weatherInfo.text = WeatherSync.summary(act)
         rain.refresh()
         remote.toggle.set(Prefs.remoteControl(act))

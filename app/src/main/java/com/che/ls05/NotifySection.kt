@@ -54,7 +54,10 @@ class NotifySection(private val act: MainActivity) {
         "Cevapsız aramalar", null, Prefs.missedCalls(act), iconRes = R.drawable.ic_phone_missed,
     ) { Prefs.setMissedCalls(act, it) }
     private val vibrate: SwitchRow = ui.switchRow(
-        "Bildirimden sonra titret", null, Prefs.vibrate(act), iconRes = R.drawable.ic_vibrate,
+        "Saati ayrıca titret",
+        "Bildirim gönderildikten sonra saat bir kez daha titrer. Kapalıysa yalnızca saatin kendi uyarısı olur.",
+        Prefs.vibrate(act),
+        iconRes = R.drawable.ic_vibrate,
     ) { Prefs.setVibrate(act, it) }
     private val foldTurkish: SwitchRow = ui.switchRow(
         "Türkçe harfleri sadeleştir",
@@ -81,8 +84,16 @@ class NotifySection(private val act: MainActivity) {
         Prefs.navigation(act),
     ) { Prefs.setNavigation(act, it) }
     private val batteryLowRow: SwitchRow = ui.switchRow(
-        "Telefon pili azaldı", "Eşik: %${Prefs.batteryLowThreshold(act)}. Değiştirmek için uzun bas.", Prefs.batteryLow(act),
+        "Telefon pili azaldı", "Pil eşiğin altına inince bir kez.", Prefs.batteryLow(act),
     ) { Prefs.setBatteryLow(act, it) }
+    /** Eşik değeri: görünür, dokunulabilir kapsül (örn. "%20"). */
+    private val batteryChip: TextView = ui.pill("%${Prefs.batteryLowThreshold(act)}", Tone.OK).also {
+        it.minHeight = ui.dp(36)
+        it.isClickable = true
+        it.isFocusable = true
+        it.contentDescription = "Düşük pil eşiği"
+        it.setOnClickListener { editBatteryThreshold() }
+    }
     // Band 8: uygulama simgesi (bant isteyince) ve navigasyonda tam metin.
     private val band8Icons: SwitchRow = ui.switchRow(
         "Uygulama simgesini gönder",
@@ -99,18 +110,24 @@ class NotifySection(private val act: MainActivity) {
     ) { Prefs.setBatteryFull(act, it) }
 
     // Küçük ikincil düğme: sayfanın asıl işi iletim ayarları, test yardımcı.
-    private val ls05NotificationOptions = ui.vertical()
-    private val testButton: Button = ui.secondary("Test bildirimi gönder") {
+    private val testButton: Button = ui.textButton("Test bildirimi gönder") {
         if (WatchRegistry.active(act)?.type == WatchType.BAND8) sendTest("Band 8 denemesi", "Öğle ışığı, çığ ve güller")
         else sendTest("LS05TEST123", "LS05TEST123")
     }.also {
         it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        it.setTextColor(ui.color(R.color.accent_text))
     }
     private val testState: TextView = ui.text("", 14f, R.color.text)
     private val confirmRow: LinearLayout = ui.horizontal()
 
     private val search = ui.field("Uygulama ara")
-    private val appBox: LinearLayout = ui.card(padDp = 16, padVDp = 6)
+    private val appBox: LinearLayout = ui.vertical()
+    private val callsBox: LinearLayout = ui.vertical()
+    private val rejectBox: LinearLayout = ui.vertical()
+    private val foldBox: LinearLayout = ui.vertical()
+    private val band8IconsBox: LinearLayout = ui.vertical()
+    private val rulesRow: NavRow = ui.navRow(null, "Bildirim kuralları", "", null) { NotifyRulesScreen(act).show() }
+    private val quietRow: NavRow = ui.navRow(null, "Sessiz saatler", "", null) { NotifyRulesScreen(act).show(toQuiet = true) }
     private val infos = HashMap<String, AppInfo>()
     private var restOpen = false
 
@@ -119,36 +136,21 @@ class NotifySection(private val act: MainActivity) {
     init {
         ui.add(body, accessBanner.view)
 
+        // (a) Ana kart: iletim anahtarı ve uygulama listesi.
         val main = ui.card(padDp = 16, padVDp = 6)
         ui.add(main, forward.view)
-        for (row in listOf(incomingCalls, missedCalls, vibrate, foldTurkish, rejectCalls)) {
-            ui.add(ls05NotificationOptions, ui.divider(), height = ui.dp(1))
-            ui.add(ls05NotificationOptions, row.view)
-        }
-        ui.add(main, ls05NotificationOptions)
-        ui.add(main, band8Icons.view)
-        ui.add(body, main, topDp = 10)
-
-        // Kurallar ve özel kaynaklar: iki saat için ortak.
-        val extra = ui.card(padDp = 16, padVDp = 6)
-        ui.add(extra, ui.row("Bildirim kuralları", "Uygulama, kişi, kelime, sessiz saatler, tekrar") { NotifyRulesScreen(act).show() })
-        for (row in listOf(navigationRow, band8NavText, batteryLowRow, batteryFullRow)) {
-            ui.add(extra, ui.divider(), height = ui.dp(1))
-            ui.add(extra, row.view)
-        }
-        batteryLowRow.view.setOnLongClickListener { editBatteryThreshold(); true }
-        ui.add(body, extra, topDp = 10)
-
+        ui.add(main, ui.divider(), height = ui.dp(1))
         // "Uygulamalar" + arama simgesi. Arama kutusu simgeye dokununca açılır.
         val head = ui.horizontal()
-        ui.add(head, ui.section("Uygulamalar"), width = 0, weight = 1f)
+        head.gravity = android.view.Gravity.CENTER_VERTICAL
+        ui.add(head, ui.cardTitle("Uygulamalar"), width = 0, weight = 1f)
         head.addView(
             ui.iconButton(R.drawable.ic_search, "Uygulama ara") { toggleSearch() },
             LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)),
         )
-        ui.add(body, head, topDp = 10)
+        ui.add(main, head)
         search.visibility = View.GONE
-        ui.add(body, search, topDp = 4)
+        ui.add(main, search, topDp = 4)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -156,14 +158,60 @@ class NotifySection(private val act: MainActivity) {
                 refreshApps()
             }
         })
-        ui.add(body, appBox, topDp = 8)
+        ui.add(main, appBox)
+        ui.add(body, main, topDp = 10)
+
+        // (b) Aramalar (yalnızca LS05).
+        ui.add(callsBox, ui.section("Aramalar"), topDp = 16)
+        val calls = ui.card(padDp = 16, padVDp = 6)
+        ui.add(calls, incomingCalls.view)
+        ui.add(calls, ui.divider(), height = ui.dp(1))
+        ui.add(calls, missedCalls.view)
+        ui.add(rejectBox, ui.divider(), height = ui.dp(1))
+        ui.add(rejectBox, rejectCalls.view)
+        ui.add(calls, rejectBox)
+        ui.add(callsBox, calls, topDp = 8)
+        ui.add(body, callsBox)
+
+        // (c) Filtreler: kurallar ve sessiz saatler (iki saat için ortak).
+        ui.add(body, ui.section("Filtreler"), topDp = 16)
+        val filters = ui.card(padDp = 16, padVDp = 6)
+        ui.add(filters, rulesRow.view)
+        ui.add(filters, ui.divider(), height = ui.dp(1))
+        ui.add(filters, quietRow.view)
+        ui.add(body, filters, topDp = 8)
+
+        // (d) Ek uyarılar.
+        ui.add(body, ui.section("Ek uyarılar"), topDp = 16)
+        val extra = ui.card(padDp = 16, padVDp = 6)
+        for ((i, row) in listOf(navigationRow, band8NavText).withIndex()) {
+            if (i > 0) ui.add(extra, ui.divider(), height = ui.dp(1))
+            ui.add(extra, row.view)
+        }
+        ui.add(extra, ui.divider(), height = ui.dp(1))
+        ui.add(extra, batteryLowRow.view)
+        ui.add(extra, ui.row("Uyarı eşiği", "Pil bu yüzdenin altına inince uyarılır.", batteryChip) { editBatteryThreshold() })
+        ui.add(extra, ui.divider(), height = ui.dp(1))
+        ui.add(extra, batteryFullRow.view)
+        ui.add(body, extra, topDp = 8)
+
+        // (e) Görünüm.
+        ui.add(body, ui.section("Görünüm"), topDp = 16)
+        val look = ui.card(padDp = 16, padVDp = 6)
+        ui.add(foldBox, foldTurkish.view)
+        ui.add(foldBox, ui.divider(), height = ui.dp(1))
+        ui.add(foldBox, vibrate.view)
+        ui.add(look, foldBox)
+        ui.add(band8IconsBox, band8Icons.view)
+        ui.add(look, band8IconsBox)
+        ui.add(body, look, topDp = 8)
 
         // Test: en altta. Sonuç kullanıcıya sorulur.
-        ui.add(body, testButton, topDp = 16, width = Ui.WRAP)
+        ui.add(body, testButton, topDp = 12, width = Ui.WRAP)
         ui.add(
             body,
             ui.caption("Saate kısa bir deneme bildirimi gider. Sonra saatte görüp görmediğini işaretle."),
-            topDp = 8,
+            topDp = 2,
         )
         testState.visibility = View.GONE
         ui.add(body, testState, topDp = 12)
@@ -183,19 +231,30 @@ class NotifySection(private val act: MainActivity) {
         missedCalls.toggle.set(Prefs.missedCalls(act))
         rejectCalls.toggle.set(Prefs.rejectFromWatch(act))
         val caps = WatchManager.caps(act)
-        ls05NotificationOptions.visibility = if (WatchRegistry.active(act)?.type == WatchType.BAND8) View.GONE else View.VISIBLE
-        rejectCalls.view.visibility = if (caps.callReject) View.VISIBLE else View.GONE
-        foldTurkish.toggle.set(Prefs.foldTurkish(act))
         val band = WatchRegistry.active(act)?.type == WatchType.BAND8
+        callsBox.visibility = if (band) View.GONE else View.VISIBLE
+        rejectBox.visibility = if (caps.callReject) View.VISIBLE else View.GONE
+        foldTurkish.toggle.set(Prefs.foldTurkish(act))
+        foldBox.visibility = if (band) View.GONE else View.VISIBLE
         band8Icons.toggle.set(Prefs.band8Icons(act))
         band8NavText.toggle.set(Prefs.band8NavText(act))
-        band8Icons.view.visibility = if (band) View.VISIBLE else View.GONE
-        band8NavText.view.visibility = band8Icons.view.visibility
+        band8IconsBox.visibility = if (band) View.VISIBLE else View.GONE
+        band8NavText.view.visibility = if (band) View.VISIBLE else View.GONE
         // Ayırıcı çizgi satırla birlikte gizlensin.
         (band8NavText.view.parent as? LinearLayout)?.let { p ->
             val i = p.indexOfChild(band8NavText.view)
-            if (i > 0) p.getChildAt(i - 1).visibility = band8Icons.view.visibility
+            if (i > 0) p.getChildAt(i - 1).visibility = band8NavText.view.visibility
         }
+        navigationRow.toggle.set(Prefs.navigation(act))
+        batteryLowRow.toggle.set(Prefs.batteryLow(act))
+        batteryFullRow.toggle.set(Prefs.batteryFull(act))
+        batteryChip.text = "%${Prefs.batteryLowThreshold(act)}"
+        val set = Prefs.notifyRules(act)
+        rulesRow.subtitle.text = if (set.rules.isEmpty()) "Kural yok. Uygulama, kişi, kelime, tekrar." else "${set.rules.size} kural"
+        rulesRow.subtitle.visibility = View.VISIBLE
+        quietRow.subtitle.text = (if (set.quiet.enabled) "Açık, ${set.quiet.windows.size} aralık. " else "Kapalı. ") +
+            "Bu saatlerde bildirim saate gönderilmez (saatin Rahatsız etme ayarından ayrıdır)."
+        quietRow.subtitle.visibility = View.VISIBLE
         onReady(WatchHub.ready)
         refreshApps()
     }
@@ -309,7 +368,7 @@ class NotifySection(private val act: MainActivity) {
         val d = AlertDialog.Builder(act).setTitle("Düşük pil eşiği").setView(box)
             .setPositiveButton("Kaydet") { _, _ ->
                 f.text.toString().toIntOrNull()?.let { Prefs.setBatteryLowThreshold(act, it) }
-                batteryLowRow.subtitle.text = "Eşik: %${Prefs.batteryLowThreshold(act)}. Değiştirmek için uzun bas."
+                batteryChip.text = "%${Prefs.batteryLowThreshold(act)}"
             }
             .setNegativeButton("Vazgeç", null).create()
         act.track(d)
