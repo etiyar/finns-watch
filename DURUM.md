@@ -1,9 +1,10 @@
 # Finn's Watch | DURUM (önce bunu oku)
 
-Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha9.
+Her sürümde güncellenir. Son güncelleme: 0.18.0-alpha1.
 
 ## Sürüm ve dal
-- Geliştirme dalı: `dev/v0.17`. Güncel sürüm: **0.17.0-alpha9** (derlendi, cihazda doğrulanmadı). alpha9 (`feat/v0.17-alpha9-rain-ui`), PR #50 (alpha8, `feat/v0.17-alpha8-rain`) üstüne kurulu; o da PR #49 (alpha7) üstünde.
+- Geliştirme dalı: `dev/v0.18` (0.17.0-alpha9 üstüne). Güncel sürüm: **0.18.0-alpha1** (derlendi, cihazda doğrulanmadı). #49, #50 ve alpha9 (#51) bu dalın içinde; birleştirme kullanıcının kararı.
+- 0.18.0 planı iki aşama: birinci aşama (alpha1) hava verisi, kadran düzeltmeleri, hava ekranı, ana ekran kartları, Saat sekmesi; ikinci aşama hızlı ayar kutuları, saat pili, bağlantı koptu uyarısı, ana ekran bileşeni, odak özellikleri (#52, önce kullanıcıyla tasarım konuşması).
 - `main` kararlı sürüm içindir. İşe başlamadan uzak dalın son commit'ini ve açık PR'ları kontrol et.
 
 ## Saatler
@@ -18,6 +19,13 @@ Her sürümde güncellenir. Son güncelleme: 0.17.0-alpha9.
 
 ## Cihazda doğrulandı
 - Kadran klasörü (Klasör seç, otomatik tarama, Yenile) ve yedekte kadranlar: kullanıcı 30 Kas 2026'da cihazda klasör seçmenin çalıştığını ve testlerinin geçtiğini bildirdi.
+
+## Cihazda doğrulanmamış (0.18.0-alpha1)
+- Hava ekranı (şerit, eğri, 7 gün, aşağı çekme, açık/koyu tema), ana ekran hava ve alarm kartları.
+- Gece kodları ve 20:00 sonrası yarının havası (FW Horizon ile görülebilir).
+- İlçe araması ve "Konumumu kullan".
+- Saat sekmesinin yeni düzeni: üç sekmenin ekrana sığması, tam ekran sayfalar (geri tuşu, sekme değişimi).
+- Kadran yüklemede kod 1 sonrası tek yeniden deneme; 1 MB üstü dosyanın yüklemeden önce reddi.
 
 ## Cihazda doğrulanmamış (alpha9)
 - Hava özeti "Şu an:" öneki; yağmur durum satırı ("20:01 kontrol: yarın 07–21 yağmur yok (en yüksek %20)").

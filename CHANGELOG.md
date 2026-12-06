@@ -4,6 +4,22 @@ Bu dosya kullanıcıya görünen sürüm değişikliklerini kaydeder. Teknik ayr
 
 Durum tanımları: **Derlendi** = CI testi ve APK derlemesi başarılı. **Cihazda doğrulandı** = gerçek cihaz denemesi kullanıcı tarafından bildirildi. İkisi aynı şey değildir.
 
+## v0.18.0-alpha1 | Geliştirme (cihazda doğrulanmadı)
+
+Derlendi (CI), cihazda doğrulanmadı. Dal: `dev/v0.18` (0.17.0-alpha9 üstüne). 0.18.0'ın birinci aşaması (A + B); plan proje belgesinde.
+
+- **Yeni hava ekranı** (ana ekrandaki hava kartından ya da Saat > Ayarlar > Hava durumu): ilçe adı (dokununca şehir seçimi), büyük derece, durum, bugünün en yüksek/düşüğü, hissedilen; yağmur özeti cümlesi ("Yağmur 15:00–18:00, en çok %80."). Yana kaydırılan 48 saatlik şerit: simge, derece, sıcaklık eğrisi, yağmur çubukları, gün doğumu/batımı, gün ayracı. 7 günlük liste: yağmur yüzdesi ve haftaya göre ölçekli en düşük-en yüksek çubuğu. Aşağı çekince yenileme, "Son güncelleme".
+- **Yağmur uyarısı ayarları** hava ekranında katlanır bölümde. "Akşam uyarı saatleri" yerine "Uyarı saatleri"; saat çipi küçük × ile silinir. Eski "Yağmur tahmini" paneli kaldırıldı (yerini şerit aldı).
+- **Tek hava isteği:** saate giden hava ve yağmur uyarısı aynı Open-Meteo yanıtını kullanır; ekranda tek güncelleme saati.
+- **Gece kadranları:** güneş batınca saate gece kodları gider (13 açık, 14 bulutlu, 15 yağmurlu). FW Horizon gibi kadranlarda gece sahnesi görünür.
+- **Akşam yarının havası:** 20:00'den gece yarısına kadar saatin "bugün" simgesi yarının havasıdır (sıcaklık şimdiki). Saatin kendi hava ekranı da bu saatlerde yarını gösterir.
+- **İlçe:** aramada ilçe sonuçları ("Muratpaşa · Antalya"); "Konumumu kullan" ilçeyi konumdan bulur. Konum ve yer adı loga yazılmaz.
+- **Ana ekran:** altta hava kartı ve alarm kartı (sıradaki alarm ve kalan süre). "Alarmlar" hızlı düğmesi kalktı; "Hatırlatıcılar" duruyor.
+- **Saat sekmesi yeniden düzenlendi:** üstte saat durumu; sekmeler Kadranlar · Bildirimler · Ayarlar. Bildirimler: ana kart (ilet + uygulamalar), Aramalar, Filtreler (kurallar, sessiz saatler), Ek uyarılar, Görünüm, en altta küçük "Test bildirimi gönder". Ayarlar: Rahatsız etme, Ekran ve profil, Havayı saate gönder ve Hava durumu, Uzaklaşma uyarısı ve kumanda, Saat bilgisi. Alarmlar, hatırlatıcılar, hava ve bildirim kuralları tam ekran sayfa olarak açılır.
+- Kural metni: "Daha ayrıntılı kural önce uygulanır." Sessiz saatler ve Rahatsız etme birbirine açıklamalı. Telefon pili eşiği görünür çip. "Bildirimden sonra titret" → "Saati ayrıca titret".
+- **Kadran yükleme:** sınır 1.048.576 bayt (cihazda 1,02 MB kabul, 1,13 MB red); büyük dosya yüklemeden önce reddedilir. Saatin yükleme yanıtları logda açıklamalı (yapılandırma, blok onayı, yeniden gönderim isteği, kod 1, kod 2). Kod 1 (aktarım hatası) gelirse 3 sn sonra bir kez baştan yeniden denenir; kod 2 (red) denenmez, nedeni yazılır.
+- **Araç:** `tools/horizon.py` (FW Horizon) ve `tools/meridian.py` kadran üreticileri.
+
 ## v0.17.0-alpha9 | Geliştirme (cihazda doğrulanmadı)
 
 Derlendi (CI), cihazda doğrulanmadı. Yığın: PR #50 (alpha8) üstüne kuruldu.
