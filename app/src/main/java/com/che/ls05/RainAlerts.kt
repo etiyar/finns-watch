@@ -13,7 +13,6 @@ import android.os.Looper
 import com.che.ls05.protocol.MSG_TYPE_GENERIC
 import com.che.ls05.protocol.RainHour
 import com.che.ls05.protocol.RainPlanner
-import org.json.JSONObject
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -108,42 +107,27 @@ object RainAlerts {
 
     // ---------- Veri ----------
 
-    private fun parsePoints(text: String): List<RainHour> {
-        val h = JSONObject(text).getJSONObject("hourly")
-        val t = h.getJSONArray("time")
-        fun ints(name: String): List<Int?> = h.optJSONArray(name)?.let { a ->
-            (0 until a.length()).map { if (a.isNull(it)) null else a.getInt(it) }
-        } ?: emptyList()
-        fun dbls(name: String): List<Double?> = h.optJSONArray(name)?.let { a ->
-            (0 until a.length()).map { if (a.isNull(it)) null else a.getDouble(it) }
-        } ?: emptyList()
-        return RainPlanner.points(
-            (0 until t.length()).map { t.getString(it) },
-            ints("precipitation_probability"), dbls("precipitation"), ints("weather_code"),
-        )
-    }
-
     private class Data(val points: List<RainHour>, val staleAt: Long?)
 
-    /** Arka plan iş parçacığında çağrılır. Ağ yoksa ve [useCache] ise 12 saatten genç önbellek kullanılır. */
+    /** Yeni sayılan ortak veri; art arda kontroller aynı isteği paylaşır. */
+    private const val SHARED_FRESH_MS = 2 * 60_000L
+
+    /**
+     * Arka plan iş parçacığında çağrılır. Veri [WeatherSync] ortak önbelleğinden gelir (kendi isteği yoktur).
+     * Ağ yoksa ve [useCache] ise 12 saatten genç önbellek kullanılır.
+     */
     private fun load(c: Context, useCache: Boolean): Data? {
-        val lat = Prefs.weatherLat(c) ?: return null
-        val lon = Prefs.weatherLon(c) ?: return null
         try {
-            val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-                "&hourly=precipitation_probability,precipitation,weather_code&timezone=auto&forecast_days=2"
-            val text = WeatherSync.get(url)
-            val pts = parsePoints(text)
-            Prefs.setRainCache(c, text, System.currentTimeMillis())
-            return Data(pts, null)
+            val f = WeatherSync.load(c, SHARED_FRESH_MS)
+            if (f != null && f.hourly.isNotEmpty()) return Data(f.rainHours, null)
         } catch (e: Exception) {
             WatchHub.log("Yağmur uyarısı: veri alınamadı (${e.javaClass.simpleName}).")
         }
         if (!useCache) return null
-        val text = Prefs.rainCache(c) ?: return null
-        val at = Prefs.rainCacheAt(c)
-        if (at <= 0L || System.currentTimeMillis() - at > CACHE_MAX_AGE_MS) return null
-        return try { Data(parsePoints(text), at) } catch (e: Exception) { null }
+        val f = WeatherSync.cached(c) ?: return null
+        val at = f.fetchedAt
+        if (f.hourly.isEmpty() || at <= 0L || System.currentTimeMillis() - at > CACHE_MAX_AGE_MS) return null
+        return Data(f.rainHours, at)
     }
 
     // ---------- Gönderim ----------
@@ -303,16 +287,15 @@ object RainAlerts {
 
     /** Önbellekteki saatlik veri (ağa çıkmaz); yoksa null. */
     fun cachedForecast(c: Context): Forecast? {
-        val text = Prefs.rainCache(c) ?: return null
-        val at = Prefs.rainCacheAt(c)
-        if (at <= 0L) return null
-        return try { Forecast(parsePoints(text), at) } catch (e: Exception) { null }
+        val f = WeatherSync.cached(c) ?: return null
+        if (f.hourly.isEmpty() || f.fetchedAt <= 0L) return null
+        return Forecast(f.rainHours, f.fetchedAt)
     }
 
     /** Önbellek panel için yeterince taze mi. */
     fun forecastFresh(c: Context): Boolean {
-        val at = Prefs.rainCacheAt(c)
-        return at > 0L && System.currentTimeMillis() - at <= PANEL_MAX_AGE_MS
+        val at = Prefs.weatherFetchedAt(c)
+        return at > 0L && System.currentTimeMillis() - at <= PANEL_MAX_AGE_MS && cachedForecast(c) != null
     }
 
     /** Arka planda yeniler (başarısızsa 12 saatten genç önbellek); sonuç ana iş parçacığında. */

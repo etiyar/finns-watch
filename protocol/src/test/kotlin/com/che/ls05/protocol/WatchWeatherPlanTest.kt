@@ -79,3 +79,14 @@ class WatchWeatherPlanTest {
         assertEquals(10, s.first().time.hour)
     }
 }
+
+class GeoLabelTest {
+    @Test
+    fun skipsEmptyAndDuplicates() {
+        assertEquals("Muratpaşa · Antalya", GeoLabel.build("Muratpaşa", "", "Antalya"))
+        assertEquals("Antalya", GeoLabel.build("Antalya", "Antalya", "Antalya"))
+        assertEquals("Kadıköy · İstanbul", GeoLabel.build("Kadıköy", "İstanbul", null))
+        assertEquals("Çankaya · Ankara · İç Anadolu", GeoLabel.build("Çankaya", "Ankara", "İç Anadolu"))
+        assertEquals("Ankara", GeoLabel.build("Ankara", null, "null"))
+    }
+}

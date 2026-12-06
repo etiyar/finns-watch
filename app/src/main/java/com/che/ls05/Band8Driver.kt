@@ -148,8 +148,8 @@ class Band8Driver(
                 )
                 when (p) {
                     Band8Probe.WEATHER_LOCATION -> B8Weather.addLocation(WEATHER_KEY, city)
-                    Band8Probe.WEATHER_NOW -> B8Weather.current(meta, B8Weather.fromUte(f.todayCode), f.current)
-                    else -> B8Weather.forecast(meta, f.days.map {
+                    Band8Probe.WEATHER_NOW -> B8Weather.current(meta, B8Weather.fromUte(f.todayCode), Math.round(f.current.temp).toInt())
+                    else -> B8Weather.forecast(meta, f.watchDays().map {
                         val code = B8Weather.fromUte(it.code)
                         B8ForecastDay(code, code, it.low, it.high)
                     })

@@ -115,3 +115,18 @@ object WatchWeatherPlan {
         return WatchWeather(Math.round(f.current.temp).toInt(), listOf(days[0].copy(code = code)) + days.drop(1))
     }
 }
+
+/** Şehir/ilçe arama sonuçlarının görünen adı. */
+object GeoLabel {
+    /** "Ad · ilçe · il": boş ve yinelenen parçalar atlanır (ör. "Muratpaşa · Antalya"). */
+    fun build(name: String, admin2: String?, admin1: String?): String {
+        val parts = ArrayList<String>()
+        for (raw in listOf(name, admin2, admin1)) {
+            val p = raw?.trim().orEmpty()
+            if (p.isEmpty() || p == "null") continue
+            if (parts.any { it.equals(p, ignoreCase = true) }) continue
+            parts += p
+        }
+        return parts.joinToString(" · ")
+    }
+}
