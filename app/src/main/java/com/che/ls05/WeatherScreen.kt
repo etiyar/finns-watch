@@ -118,12 +118,12 @@ class WeatherScreen(private val act: MainActivity) {
     /** Sayfayı açar; veri bir saatten eskiyse yeniler. */
     fun open() {
         render()
-        act.showScreen("Hava durumu", view, onClose = { open = false; pull = null }) { sv ->
+        act.showScreen("Hava durumu", view, wrap = { sv ->
             PullRefreshLayout(act, sv).also { p ->
                 pull = p
                 p.onRefresh = { startRefresh() }
             }
-        }
+        }, onClose = { open = false; pull = null })
         open = true
         if (canFetch()) {
             loading = true

@@ -393,8 +393,8 @@ class MainActivity : Activity(), WatchHub.Observer {
     fun showScreen(
         title: String,
         body: View,
-        onClose: (() -> Unit)? = null,
         wrap: ((android.widget.ScrollView) -> View)? = null,
+        onClose: (() -> Unit)? = null,
     ): android.widget.ScrollView {
         closeScreen()
         val col = ui.vertical()
