@@ -120,6 +120,10 @@ object UteWeather {
     const val DUST = 10
     const val HAZE = 11
     const val STORM = 12
+    /** Gece kareleri (LS05): açık gece, bulutlu gece, yağmurlu gece. */
+    const val NIGHT_CLEAR = 13
+    const val NIGHT_CLOUDY = 14
+    const val NIGHT_RAIN = 15
 
     data class Day(val code: Int, val high: Int, val low: Int)
 
@@ -309,6 +313,14 @@ object WeatherCodes {
         }
     }
 
+    /** Gece (is_day = 0) için saat kodu: güneşli 13, parçalı/kapalı 14, sağanak/çisenti/şiddetli yağmur 15; diğerleri aynı. */
+    fun nightCode(code: Int): Int = when (code) {
+        UteWeather.SUNNY -> UteWeather.NIGHT_CLEAR
+        UteWeather.PARTLY_CLOUDY, UteWeather.CLOUDY -> UteWeather.NIGHT_CLOUDY
+        UteWeather.SHOWERS, UteWeather.DRIZZLE, UteWeather.HEAVY_RAIN -> UteWeather.NIGHT_RAIN
+        else -> code
+    }
+
     /** Ekranda gösterilecek Türkçe ad. */
     fun label(code: Int): String = when (code) {
         UteWeather.SUNNY -> "Güneşli"
@@ -323,6 +335,9 @@ object WeatherCodes {
         UteWeather.DUST -> "Toz"
         UteWeather.HAZE -> "Sisli"
         UteWeather.STORM -> "Fırtınalı"
+        UteWeather.NIGHT_CLEAR -> "Açık gece"
+        UteWeather.NIGHT_CLOUDY -> "Bulutlu gece"
+        UteWeather.NIGHT_RAIN -> "Yağmurlu gece"
         else -> "Bilinmiyor"
     }
 
