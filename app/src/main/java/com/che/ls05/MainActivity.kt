@@ -116,20 +116,38 @@ class MainActivity : Activity(), WatchHub.Observer {
         }
     }
 
+    /** Önceki çökmenin izi gösteriliyorsa true; bu durumda arayüz kurulmaz, yaşam döngüsü işleri atlanır. */
+    private var safeMode = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReport.install(this)
+        CrashReport.pending(this)?.let { showCrash(it); return }
         ui = Ui(this)
         HealthStore.init(applicationContext) // tekrar çağrılırsa bir şey yapmaz
         tab =(savedInstanceState?.getInt(KEY_TAB, 0) ?: 0).coerceIn(0, 3)
-        setContentView(buildUi())
+        val built = try {
+            buildUi()
+        } catch (e: Exception) {
+            CrashReport.save(this, e)
+            showCrash(CrashReport.pending(this) ?: e.toString())
+            return
+        }
+        setContentView(built)
         WatchHub.addObserver(this)
         selectTab(tab)
         if (savedInstanceState == null && !hasBlePermissions()) requestBlePermissions()
         if (savedInstanceState == null) Reminders.reschedule(applicationContext)
     }
 
+    private fun showCrash(trace: String) {
+        safeMode = true
+        setContentView(CrashReport.screen(this, trace) { recreate() })
+    }
+
     override fun onResume() {
         super.onResume()
+        if (safeMode) return
         // Servis arka planda başlatılamadıysa (ör. kaydırma sonrası) kuyruktaki bildirimler şimdi gitsin.
         if (WatchHub.service == null && Prefs.serviceEnabled(this) && WatchRegistry.hasActive(this) && hasBlePermissions()) {
             WatchService.start(this)
@@ -438,7 +456,7 @@ class MainActivity : Activity(), WatchHub.Observer {
 
     @Deprecated("Framework Activity API")
     override fun onBackPressed() {
-        if (screenView != null) {
+        if (!safeMode && screenView != null) {
             closeScreen()
             return
         }
