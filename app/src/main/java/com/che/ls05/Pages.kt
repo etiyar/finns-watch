@@ -244,7 +244,6 @@ class HomePage(act: MainActivity) : Page(act, "Ana") {
         ui.add(wxRow, wx, width = 0, height = Ui.MATCH, weight = 1f)
         ui.add(wxRow, alarmCard, width = 0, height = Ui.MATCH, weight = 1f, leftDp = 12)
         ui.add(body, wxRow, topDp = 12)
-        ui.add(body, quickRow2, topDp = 12)
     }
 
     private fun bento(title: String, onClick: () -> Unit): LinearLayout {
